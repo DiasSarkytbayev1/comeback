@@ -303,7 +303,7 @@ const CONFIG = {
   PRESET: { deferDays: 5, nextWeeks: 12, noteRequired: 'yes' }, // "typical EU rules" (example values)
 
   ANALYTICS: {
-    KEY: 'phc_REPLACE_WITH_PROJECT_KEY', // PostHog project API key: public by design, safe in the page
+    KEY: 'phc_ubxJVVtmz4F4MPYgTN3JyeWKJtVPjHBjwx34KBMb7XXR', // PostHog project token: public by design, safe in the page
     API_HOST: '/c7e',                    // our Vercel proxy to PostHog EU (see vercel.json)
     UI_HOST: 'https://eu.posthog.com'
   },
@@ -664,6 +664,12 @@ function initAnalytics() {
       persistence: 'memory',           // no cookies, no localStorage: nothing to consent to
       autocapture: false,              // only our named events, never what the student types
       capture_pageview: false,         // we send our own app_opened event (it carries the variant)
+      capture_pageleave: false,
+      capture_heatmaps: false,          // the extra auto-trackers stay off even if the project enables them
+      capture_dead_clicks: false,
+      capture_performance: false,
+      capture_exceptions: false,
+      disable_surveys: true,
       disable_session_recording: true
     });
     window.posthog.register({ ab_test: CONFIG.AB_TEST.NAME, ab_variant: AB_VARIANT });
