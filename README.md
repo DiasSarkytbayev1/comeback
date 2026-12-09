@@ -1,6 +1,6 @@
 # Comeback — Sit or defer?
 
-**Live:** _URL added after the first Vercel deploy_
+**Live:** https://comeback-amber.vercel.app
 
 For university students who were ill for 3+ weeks of a semester. In about 3 minutes they answer three short steps
 (what happened, the exam, the university's rules) and get a clear verdict, **sit the exam or defer it**, with the
@@ -27,7 +27,14 @@ and the privacy setup, because a hand-made analytics backend would take days and
 | `letter_copied` | "Copy email" pressed | `copied` (true / false), `ab_variant` |
 | `numbers_expanded` | "See the numbers" opened (variant `plain` only) | `verdict`, `ab_variant` |
 
-Funnel dashboard: `app_opened → step1_completed → step2_completed → recommendation_viewed → next_step_opened`.
+Dashboard "Comeback HW3" in PostHog (EU), four insights:
+1. Main funnel: `app_opened → step1_completed → step2_completed → recommendation_viewed → next_step_opened`
+2. A/B test: `recommendation_viewed → next_step_opened`, broken down by `ab_variant`
+3. Verdicts shown (sit / borderline / defer / sit_and_claim)
+4. Did students know their rules? (`rules_preset_used`: evidence for the "rules as data" next step)
+
+All four exclude visits with `?variant=` in the URL: those are demo and test visits with a forced variant, so they
+must not count in the experiment.
 
 **Privacy by design** (students share health details, so we keep them out of analytics):
 - No cookies and no local storage (`persistence: 'memory'`), so no consent banner is needed.
