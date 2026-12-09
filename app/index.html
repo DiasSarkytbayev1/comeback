@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comeback — Sit or defer?</title>
+<meta name="description" content="Ill for weeks before an exam? Comeback helps university students decide in about 3 minutes: sit the exam or defer it.">
+<style>
+  :root {
+    --navy: #14213D;
+    --bg: #F4F3EE;
+    --card: #FFFFFF;
+    --line: #D3D6CC;
+    --muted: #555C68;
+    --accent: #F2A541;
+    --sit: #1E6B4E;   --sit-bg: #E3F2EA;
+    --mid: #8A4F00;   --mid-bg: #FDF0DC;
+    --defer: #2F4B9A; --defer-bg: #E4E9F7;
+    --error: #B42318;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--navy);
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+    font-size: 16px; line-height: 1.45;
+  }
+  .app { max-width: 520px; margin: 0 auto; min-height: 100vh; padding: 20px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
+  .top { display: flex; justify-content: space-between; align-items: center; }
+  .brand { font-weight: 800; font-size: 20px; letter-spacing: -0.3px; }
+  .brand span { color: var(--accent); }
+  .step-label { font-size: 14px; color: var(--muted); }
+  .linkbtn { background: none; border: none; padding: 6px 0; color: var(--navy); text-decoration: underline; font: inherit; font-size: 14px; cursor: pointer; }
+  .progress { height: 8px; background: #E1E2DA; border-radius: 4px; overflow: hidden; }
+  .progress div { height: 100%; background: var(--navy); border-radius: 4px; transition: width .25s ease; }
+  .screen { display: none; flex-direction: column; gap: 18px; }
+  .screen.active { display: flex; }
+  h1 { margin: 0; font-size: 28px; line-height: 1.2; letter-spacing: -0.4px; }
+  .lead { margin: 0; color: var(--muted); }
+  .field { display: flex; flex-direction: column; gap: 6px; border: none; margin: 0; padding: 0; }
+  .field > label, .field legend { font-weight: 600; font-size: 15px; padding: 0; margin-bottom: 6px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 0; }
+  input[type=number], input[type=text], textarea {
+    width: 100%; min-height: 48px; border: 2px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    font: inherit; color: var(--navy); background: var(--card);
+  }
+  textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+  input:focus, textarea:focus { outline: 3px solid var(--accent); outline-offset: 1px; border-color: var(--navy); }
+  .row { display: flex; gap: 12px; }
+  .row > .field { flex: 1; min-width: 0; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pills.stack { flex-direction: column; }
+  .pill { position: relative; flex: 1; min-height: 48px; display: flex; align-items: center; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); cursor: pointer; font-size: 15px; }
+  .pill input { position: absolute; opacity: 0; pointer-events: none; }
+  .pill.checked { border-color: var(--navy); background: #E8EAF0; font-weight: 600; }
+  .pill.checked::after { content: "Selected"; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--navy); }
+  .pills:not(.stack) .pill.checked::after { content: none; }
+  .pill:focus-within { outline: 3px solid var(--accent); outline-offset: 1px; }
+  .error { color: var(--error); font-size: 14px; margin: 0; font-weight: 600; }
+  .error:empty { display: none; }
+  .actions { display: flex; gap: 12px; margin-top: 8px; }
+  .btn { min-height: 52px; border-radius: 10px; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; padding: 12px 16px; border: 2px solid var(--navy); }
+  .btn.primary { background: var(--navy); color: #FBFBF8; flex: 2; }
+  .btn.secondary { background: transparent; color: var(--navy); flex: 1; }
+  .btn.block { width: 100%; }
+  .btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .preset { border: 2px dashed var(--muted); background: #ECEBE4; color: var(--navy); }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 16px; }
+  .verdict { border-radius: 14px; padding: 18px; border: 3px solid; display: flex; flex-direction: column; gap: 4px; }
+  .verdict .tag { font-size: 13px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .verdict .title { font-size: 30px; font-weight: 800; line-height: 1.15; }
+  .verdict p { margin: 0; }
+  .v-sit { border-color: var(--sit); background: var(--sit-bg); color: var(--sit); }
+  .v-mid { border-color: var(--mid); background: var(--mid-bg); color: var(--mid); }
+  .v-defer { border-color: var(--defer); background: var(--defer-bg); color: var(--defer); }
+  .verdict p { color: var(--navy); }
+  .nums { display: flex; gap: 12px; }
+  .num { flex: 1; }
+  .num b { display: block; font-size: 28px; font-weight: 800; line-height: 1.1; }
+  .num span { font-size: 14px; color: var(--muted); }
+  .bar { height: 12px; background: #E1E2DA; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+  .bar div { height: 100%; background: var(--navy); }
+  ul.reasons { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  .notice { border: 2px dashed var(--navy); border-radius: 10px; padding: 12px 14px; font-size: 15px; background: #FFF8EC; }
+  .notice p { margin: 0; }
+  .notice p + p { margin-top: 6px; }
+  .small { font-size: 13px; color: var(--muted); margin: 0; }
+  .days { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .day { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 12px; }
+  .day.review { border-color: var(--navy); background: #E8EAF0; }
+  .day.buffer { border-style: dashed; }
+  .day input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--navy); }
+  .day label { display: flex; flex-direction: column; gap: 2px; cursor: pointer; flex: 1; }
+  .day .d { font-weight: 700; }
+  .day.done label { text-decoration: line-through; color: var(--muted); }
+  .status { font-size: 14px; font-weight: 600; color: var(--sit); margin: 0; min-height: 20px; }
+  details.more { margin-top: 16px; }
+  details.more > summary { min-height: 48px; display: flex; align-items: center; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); font-weight: 600; cursor: pointer; list-style: none; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  details.more > summary::after { content: "Show"; margin-left: auto; font-size: 13px; text-decoration: underline; }
+  details.more[open] > summary::after { content: "Hide"; }
+  details.more > summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+  footer { margin-top: auto; padding-top: 24px; font-size: 12px; color: var(--muted); text-align: center; }
+  @media (max-width: 380px) { .row, .nums { flex-direction: column; } h1 { font-size: 24px; } }
+</style>
+</head>
+<body>
+<main class="app">
+  <header class="top">
+    <div class="brand">Come<span>back</span></div>
+    <div id="stepLabel" class="step-label">Step 1 of 3</div>
+  </header>
+  <div class="progress" id="progressWrap" aria-hidden="true"><div id="progressBar" style="width:33%"></div></div>
+
+  <!-- STEP 1: What happened -->
+  <section class="screen active" id="screen-1" aria-labelledby="h-1">
+    <h1 id="h-1">What happened?</h1>
+    <p class="lead">Ill for weeks before an exam? In about 3 minutes we help you decide: sit the exam or defer it.</p>
+
+    <div class="field">
+      <label for="weeks">How many weeks were you ill?</label>
+      <input id="weeks" type="number" inputmode="numeric" min="1" max="20" placeholder="e.g. 3">
+      <p class="error" id="err-weeks"></p>
+    </div>
+
+    <fieldset class="field">
+      <legend>How do you feel now?</legend>
+      <div class="pills stack" data-group="condition">
+        <label class="pill"><input type="radio" name="condition" value="recovered">Fully recovered</label>
+        <label class="pill"><input type="radio" name="condition" value="recovering">Recovering (about half my energy)</label>
+        <label class="pill"><input type="radio" name="condition" value="ill">Still ill</label>
+      </div>
+      <p class="error" id="err-condition"></p>
+    </fieldset>
+
+    <fieldset class="field">
+      <legend>Do you have a medical note?</legend>
+      <div class="pills" data-group="note">
+        <label class="pill"><input type="radio" name="note" value="yes">Yes</label>
+        <label class="pill"><input type="radio" name="note" value="can">Can get one</label>
+        <label class="pill"><input type="radio" name="note" value="no">No</label>
+      </div>
+      <p class="error" id="err-note"></p>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" type="button" data-next="2">Next</button>
+    </div>
+  </section>
+
+  <!-- STEP 2: Your exam -->
+  <section class="screen" id="screen-2" aria-labelledby="h-2">
+    <h1 id="h-2">Your exam</h1>
+    <p class="lead">The exam you are most worried about.</p>
+
+    <div class="field">
+      <label for="course">Course name</label>
+      <input id="course" type="text" placeholder="e.g. Statistics 101" autocomplete="off">
+      <p class="error" id="err-course"></p>
+    </div>
+
+    <div class="field">
+      <label for="days">Days until the exam</label>
+      <input id="days" type="number" inputmode="numeric" min="1" max="120" placeholder="e.g. 10">
+      <p class="error" id="err-days"></p>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="total">Topics in the course</label>
+        <input id="total" type="number" inputmode="numeric" min="1" max="60" placeholder="e.g. 12">
+      </div>
+      <div class="field">
+        <label for="missed">Topics you missed</label>
+        <input id="missed" type="number" inputmode="numeric" min="0" max="60" placeholder="e.g. 6">
+      </div>
+    </div>
+    <p class="error" id="err-topics"></p>
+
+    <div class="field">
+      <label for="hours">Hours you can study per day (when healthy)</label>
+      <input id="hours" type="number" inputmode="decimal" min="0.5" max="12" step="0.5" placeholder="e.g. 4">
+      <p class="error" id="err-hours"></p>
+    </div>
+
+    <div class="field">
+      <label for="topicNames">Names of the missed topics <span style="font-weight:400">(optional)</span></label>
+      <textarea id="topicNames" placeholder="One per line, e.g.&#10;Hypothesis testing&#10;Regression"></textarea>
+      <p class="hint">Used to name the days in your catch-up plan.</p>
+    </div>
+
+    <div class="actions">
+      <button class="btn secondary" type="button" data-back="1">Back</button>
+      <button class="btn primary" type="button" data-next="3">Next</button>
+    </div>
+  </section>
+
+  <!-- STEP 3: University rules -->
+  <section class="screen" id="screen-3" aria-labelledby="h-3">
+    <h1 id="h-3">Your university’s rules</h1>
+    <p class="lead">Look for “extenuating circumstances” or “deferral” in your student handbook. Not sure? Use typical rules.</p>
+
+    <button class="btn preset block" type="button" id="presetBtn">Fill in typical EU rules</button>
+    <p class="status" id="presetStatus" aria-live="polite"></p>
+
+    <div class="field">
+      <label for="deferDays">Days left to request a deferral</label>
+      <input id="deferDays" type="number" inputmode="numeric" min="0" max="120" placeholder="e.g. 5">
+      <p class="hint">0 means the deadline has already passed.</p>
+      <p class="error" id="err-deferDays"></p>
+    </div>
+
+    <div class="field">
+      <label for="nextWeeks">Next chance to sit this exam (in weeks)</label>
+      <input id="nextWeeks" type="number" inputmode="numeric" min="1" max="60" placeholder="e.g. 12">
+      <p class="error" id="err-nextWeeks"></p>
+    </div>
+
+    <fieldset class="field">
+      <legend>Is a medical note needed to defer?</legend>
+      <div class="pills" data-group="noteRequired">
+        <label class="pill"><input type="radio" name="noteRequired" value="yes">Yes</label>
+        <label class="pill"><input type="radio" name="noteRequired" value="no">No</label>
+      </div>
+      <p class="error" id="err-noteRequired"></p>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn secondary" type="button" data-back="2">Back</button>
+      <button class="btn primary" type="button" data-next="result">See my options</button>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section class="screen" id="screen-result" aria-labelledby="h-result">
+    <h1 id="h-result" tabindex="-1">Our recommendation</h1>
+    <div id="resultBody"></div>
+    <div class="actions" style="flex-direction:column" id="resultActions"></div>
+    <button class="linkbtn" type="button" data-back="1">Edit my answers</button>
+  </section>
+
+  <!-- PLAN -->
+  <section class="screen" id="screen-plan" aria-labelledby="h-plan">
+    <h1 id="h-plan" tabindex="-1">Your catch-up plan</h1>
+    <div id="planBody"></div>
+    <button class="btn secondary block" type="button" data-goto="result">Back to recommendation</button>
+  </section>
+
+  <!-- LETTER -->
+  <section class="screen" id="screen-letter" aria-labelledby="h-letter">
+    <h1 id="h-letter" tabindex="-1">Your deferral request</h1>
+    <p class="lead">Send it to your student office or module leader. You can edit the text before copying.</p>
+    <div class="field">
+      <label for="studentName">Your full name</label>
+      <input id="studentName" type="text" placeholder="e.g. Dias …" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="subject">Subject</label>
+      <input id="subject" type="text">
+    </div>
+    <div class="field">
+      <label for="letterText">Email text</label>
+      <textarea id="letterText" style="min-height:320px"></textarea>
+    </div>
+    <div id="letterNotice"></div>
+    <button class="btn primary block" type="button" id="copyBtn">Copy email</button>
+    <p class="status" id="copyStatus" aria-live="polite"></p>
+    <button class="btn secondary block" type="button" data-goto="result">Back to recommendation</button>
+  </section>
+
+  <footer>Comeback v0.2 · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
+</main>
+
+<!-- PostHog official loader (unchanged, from posthog.com/docs/libraries/js). It only defines window.posthog; nothing loads until posthog.init() is called. -->
+<script>
+    !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister unregister_for_session getFeatureFlag getFeatureFlagResult isFeatureEnabled reloadFeatureFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep identify setPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException loadToolbar get_property getSessionProperty createPersonProfile opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing debug".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+</script>
+
+<script>
+/* =========================================================
+   Comeback — "Sit or defer?" (HW3 live version)
+   Structure:
+     1. CONFIG      – assumptions, analytics and A/B settings, in one place
+     2. readInput() – collects the form into one object
+     3. decide()    – pure decision logic (no DOM)
+     4. buildPlan() / buildLetter() – pure generators (no DOM)
+     5. UI          – screens, validation, rendering
+     6. Analytics + A/B test – PostHog events and the variant split.
+        Wrapped in try/catch: if PostHog is blocked, the app still works.
+   ========================================================= */
+
+/* ---------- 1. CONFIG (assumptions, shown to the user) ---------- */
+const CONFIG = {
+  HOURS_PER_TOPIC: 4,          // assumption: ~4 h to catch up one missed topic
+  ENERGY: {                    // assumption: share of normal study capacity
+    recovered:  { factor: 1.0,  label: 'fully recovered' },
+    recovering: { factor: 0.5,  label: 'at about half energy' },
+    ill:        { factor: 0.25, label: 'still ill' }
+  },
+  SIT_RATIO: 1.2,              // ≥120% of needed time  → Sit
+  BORDER_RATIO: 0.8,           // 80–120%               → Borderline; below → Defer
+  STILL_ILL_EXAM_DAYS: 7,      // still ill and exam within a week → Defer
+  LONG_WAIT_WEEKS: 16,         // next sitting later than this = a whole semester
+  PRESET: { deferDays: 5, nextWeeks: 12, noteRequired: 'yes' }, // "typical EU rules" (example values)
+
+  ANALYTICS: {
+    KEY: 'phc_REPLACE_WITH_PROJECT_KEY', // PostHog project API key: public by design, safe in the page
+    API_HOST: '/c7e',                    // our Vercel proxy to PostHog EU (see vercel.json)
+    UI_HOST: 'https://eu.posthog.com'
+  },
+
+  AB_TEST: {
+    NAME: 'verdict_numbers',
+    VARIANTS: ['numbers', 'plain'],      // numbers = hours needed vs available shown up front (HW2 version)
+                                         // plain   = verdict only, numbers behind "See the numbers"
+    SHARE_FIRST: 0.5                     // 50/50 split
+  }
+};
+
+/* ---------- helpers ---------- */
+const $ = (sel) => document.querySelector(sel);
+const num = (id) => { const v = $('#' + id).value.trim(); return v === '' ? NaN : Number(v); };
+const radio = (name) => { const r = document.querySelector('input[name="' + name + '"]:checked'); return r ? r.value : null; };
+const fmt = (h) => { const r = Math.round(h * 10) / 10; return (r % 1 === 0 ? r.toFixed(0) : r.toFixed(1)); };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+/* ---------- 2. Input ---------- */
+function readInput() {
+  const names = $('#topicNames').value.split('\n').map((s) => s.trim()).filter(Boolean);
+  return {
+    weeks: num('weeks'),
+    condition: radio('condition'),
+    note: radio('note'),
+    course: $('#course').value.trim(),
+    daysToExam: num('days'),
+    totalTopics: num('total'),
+    missedTopics: num('missed'),
+    hoursPerDay: num('hours'),
+    topicNames: names,
+    deferDays: num('deferDays'),
+    nextWeeks: num('nextWeeks'),
+    noteRequired: radio('noteRequired')
+  };
+}
+
+/* ---------- 3. Decision logic (pure) ---------- */
+function decide(inp) {
+  const energy = CONFIG.ENERGY[inp.condition];
+  const hoursNeeded = inp.missedTopics * CONFIG.HOURS_PER_TOPIC;
+  const studyDays = inp.daysToExam >= 2 ? inp.daysToExam - 1 : inp.daysToExam; // last day kept for review
+  const dailyReal = inp.hoursPerDay * energy.factor;
+  const hoursAvailable = studyDays * dailyReal;
+  const ratio = hoursNeeded === 0 ? Infinity : hoursAvailable / hoursNeeded;
+
+  let verdict;
+  const reasons = [];
+  const warnings = [];
+
+  const illAndClose = inp.condition === 'ill' && inp.daysToExam <= CONFIG.STILL_ILL_EXAM_DAYS;
+  if (illAndClose) {
+    verdict = 'defer';
+  } else if (ratio >= CONFIG.SIT_RATIO) {
+    verdict = 'sit';
+  } else if (ratio >= CONFIG.BORDER_RATIO) {
+    verdict = 'borderline';
+  } else {
+    verdict = 'defer';
+  }
+
+  // Deadline already passed: deferring is no longer possible
+  let deadlinePassed = false;
+  if (verdict === 'defer' && inp.deferDays === 0) {
+    verdict = 'borderline';
+    deadlinePassed = true;
+  }
+
+  if (illAndClose && !deadlinePassed) {
+    reasons.push('You are still ill and the exam is in ' + plural(inp.daysToExam, 'day', 'days') + ': your health comes first.');
+  }
+
+  // Core reasons with numbers
+  if (hoursNeeded === 0) {
+    reasons.push('You did not miss any topics, so there is nothing to catch up.');
+  } else {
+    reasons.push('You missed ' + inp.missedTopics + ' of ' + inp.totalTopics + ' topics: about ' + fmt(hoursNeeded) + ' h to catch up (~' + CONFIG.HOURS_PER_TOPIC + ' h per topic).');
+  }
+  if (inp.condition === 'recovered') {
+    reasons.push('You are fully recovered, so you can use your normal ' + fmt(inp.hoursPerDay) + ' h a day.');
+  } else {
+    reasons.push('You are ' + energy.label + ', so ' + fmt(inp.hoursPerDay) + ' h a day is really about ' + fmt(dailyReal) + ' h of focused study.');
+  }
+  reasons.push(plural(inp.daysToExam, 'day', 'days') + ' until the exam gives you about ' + fmt(hoursAvailable) + ' h of real study time (the last day is kept for review).');
+
+  if (verdict !== 'sit' && !deadlinePassed) {
+    if (inp.nextWeeks > CONFIG.LONG_WAIT_WEEKS) {
+      reasons.push('If you defer, you wait ' + inp.nextWeeks + ' weeks: about a whole semester. That is a real cost, so only defer if you must.');
+    } else {
+      reasons.push('If you defer, the next chance is in ' + inp.nextWeeks + ' weeks, so you lose relatively little time.');
+    }
+  }
+
+  // Warnings / next actions
+  if (deadlinePassed) {
+    warnings.push('The deferral deadline has passed, so sitting the exam is your only option. Follow a tight plan and file an <b>extenuating circumstances claim</b> so your illness is taken into account.');
+  } else if (verdict !== 'sit') {
+    warnings.push('If you choose to defer, request it within <b>' + plural(inp.deferDays, 'day', 'days') + '</b>.');
+  }
+  if (deadlinePassed) {
+    if (inp.note !== 'yes') warnings.push('A claim usually needs a medical note: <b>see your doctor now</b>.');
+  } else if (inp.noteRequired === 'yes' && verdict !== 'sit') {
+    if (inp.note === 'no') warnings.push('Your university needs a medical note to defer, and you don’t have one. <b>See your doctor now</b>, before the deadline.');
+    if (inp.note === 'can') warnings.push('Get your medical note <b>now</b>: you will need it to defer.');
+  }
+
+  return { verdict, ratio, hoursNeeded, hoursAvailable, dailyReal, studyDays, reasons, warnings, deadlinePassed };
+}
+
+/* ---------- 4a. Catch-up plan (pure) ---------- */
+function buildPlan(inp, res) {
+  const H = CONFIG.HOURS_PER_TOPIC;
+  const topics = [];
+  for (let i = 0; i < inp.missedTopics; i++) topics.push(inp.topicNames[i] || ('Missed topic ' + (i + 1)));
+
+  const days = [];
+  let ti = 0, left = H;
+  for (let d = 1; d <= res.studyDays; d++) {
+    let cap = res.dailyReal;
+    const items = [];
+    while (cap > 0.01 && ti < topics.length) {
+      const take = Math.min(cap, left);
+      items.push({ topic: topics[ti], hours: take });
+      cap -= take; left -= take;
+      if (left <= 0.01) { ti++; left = H; }
+    }
+    days.push({ day: d, kind: items.length ? 'study' : 'buffer', items });
+  }
+  if (inp.daysToExam >= 2) days.push({ day: inp.daysToExam, kind: 'review', items: [] });
+
+  const partial = ti < topics.length && left < H - 0.01 ? topics[ti] : null;
+  const uncovered = topics.slice(partial ? ti + 1 : ti);
+  return { days, partial, uncovered, daily: res.dailyReal, topicsCount: topics.length };
+}
+
+/* ---------- 4b. Deferral letter (pure) ---------- */
+function buildLetter(inp, name) {
+  const course = inp.course || 'my course';
+  const cond = {
+    recovered: 'I have now recovered, but the time left is not enough to catch up on what I missed.',
+    recovering: 'I am still recovering and can only study for limited hours each day.',
+    ill: 'I am still unwell.'
+  }[inp.condition];
+  const note = {
+    yes: 'I have attached a medical note confirming my illness.',
+    can: 'I will send a medical note from my doctor as soon as I receive it.',
+    no: 'I can provide further evidence of my illness if needed.'
+  }[inp.note];
+  const subject = 'Request to defer the ' + course + ' exam (extenuating circumstances)';
+  const body =
+    'Dear Student Office,\n\n' +
+    'I am writing to request a deferral of my ' + course + ' exam, which is in ' + plural(inp.daysToExam, 'day', 'days') + '.\n\n' +
+    'I was ill for ' + plural(inp.weeks, 'week', 'weeks') + ' this semester and missed ' + inp.missedTopics + ' of the ' + inp.totalTopics + ' topics of the course. ' + cond + ' ' +
+    'I do not believe I can prepare properly in the time left, so I would like to sit the exam at the next opportunity (in about ' + plural(inp.nextWeeks, 'week', 'weeks') + ').\n\n' +
+    note + '\n\n' +
+    'Please let me know if you need any further information or documents.\n\n' +
+    'Kind regards,\n' + (name || '[Your name]');
+  return { subject, body };
+}
+
+/* ---------- 5. UI ---------- */
+const STEP_SCREENS = { 1: 'screen-1', 2: 'screen-2', 3: 'screen-3' };
+let lastResult = null;
+let letterEdited = false;
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+  const el = $('#' + id);
+  el.classList.add('active');
+  const m = id.match(/^screen-(\d)$/);
+  if (m) {
+    $('#stepLabel').textContent = 'Step ' + m[1] + ' of 3';
+    $('#progressBar').style.width = (Number(m[1]) * 33.34) + '%';
+    $('#progressWrap').style.visibility = 'visible';
+  } else {
+    $('#stepLabel').textContent = { 'screen-result': 'Recommendation', 'screen-plan': 'Catch-up plan', 'screen-letter': 'Deferral request' }[id] || '';
+    $('#progressWrap').style.visibility = 'hidden';
+  }
+  window.scrollTo(0, 0);
+  const h = el.querySelector('h1');
+  if (h && !m) h.focus({ preventScroll: true });
+}
+
+function setErr(id, msg) { const e = $('#err-' + id); if (e) e.textContent = msg || ''; }
+
+function validate(step, inp) {
+  let ok = true;
+  const req = (cond, id, msg) => { if (!cond) { setErr(id, msg); ok = false; } else setErr(id, ''); };
+  if (step === 1) {
+    req(Number.isFinite(inp.weeks) && inp.weeks >= 1 && inp.weeks <= 20, 'weeks', 'Enter a number of weeks between 1 and 20.');
+    req(!!inp.condition, 'condition', 'Choose how you feel now.');
+    req(!!inp.note, 'note', 'Choose an option.');
+  }
+  if (step === 2) {
+    req(inp.course.length > 0, 'course', 'Enter the course name.');
+    req(Number.isFinite(inp.daysToExam) && inp.daysToExam >= 1 && inp.daysToExam <= 120, 'days', 'Enter the days until the exam (1 to 120).');
+    const t = inp.totalTopics, m = inp.missedTopics;
+    req(Number.isFinite(t) && Number.isFinite(m) && t >= 1 && m >= 0 && m <= t && Number.isInteger(t) && Number.isInteger(m),
+      'topics', 'Enter whole numbers; missed topics can’t be more than the total.');
+    req(Number.isFinite(inp.hoursPerDay) && inp.hoursPerDay >= 0.5 && inp.hoursPerDay <= 12, 'hours', 'Enter hours per day between 0.5 and 12.');
+  }
+  if (step === 3) {
+    req(Number.isFinite(inp.deferDays) && inp.deferDays >= 0 && inp.deferDays <= 120, 'deferDays', 'Enter the days left (0 if the deadline has passed).');
+    req(Number.isFinite(inp.nextWeeks) && inp.nextWeeks >= 1 && inp.nextWeeks <= 60, 'nextWeeks', 'Enter the weeks until the next sitting (1 to 60).');
+    req(!!inp.noteRequired, 'noteRequired', 'Choose Yes or No.');
+  }
+  if (!ok) {
+    const first = document.querySelector('#' + STEP_SCREENS[step] + ' .error:not(:empty)');
+    if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  return ok;
+}
+
+const VERDICT_UI = {
+  sit:        { cls: 'v-sit',   tag: 'Verdict: Sit',        title: 'Sit the exam',     line: 'You have enough time to catch up, with some buffer.' },
+  borderline: { cls: 'v-mid',   tag: 'Verdict: Borderline', title: 'It’s borderline',  line: 'You can only just catch up, with no room for a bad day. Decide carefully.' },
+  defer:      { cls: 'v-defer', tag: 'Verdict: Defer',      title: 'Defer this exam',  line: 'You don’t have enough time to catch up safely.' }
+};
+
+function renderResult(inp, res) {
+  const v = VERDICT_UI[res.verdict];
+  const line = res.deadlinePassed ? 'You can’t defer any more, so the plan is to sit, carefully, and file a claim.' : v.line;
+  const title = res.deadlinePassed ? 'Sit, and file a claim' : v.title;
+  const pct = res.ratio === Infinity ? 100 : Math.min(100, Math.round(res.ratio * 100));
+  const coverText = res.ratio === Infinity ? 'Nothing to catch up' : 'Your time covers ' + Math.round(res.ratio * 100) + '% of what you need';
+  const verdictHtml = '<div class="verdict ' + v.cls + '" role="status"><span class="tag">' + v.tag + '</span><span class="title">' + title + '</span><p>' + line + '</p></div>';
+  const numbersHtml =
+    '<div class="card" style="margin-top:16px"><div class="nums">' +
+      '<div class="num"><b>~' + fmt(res.hoursNeeded) + ' h</b><span>needed to catch up</span></div>' +
+      '<div class="num"><b>~' + fmt(res.hoursAvailable) + ' h</b><span>you really have</span></div>' +
+    '</div><div class="bar" aria-hidden="true"><div style="width:' + pct + '%"></div></div><p class="small" style="margin-top:6px">' + coverText + '</p></div>';
+  const whyHtml = '<h2 style="font-size:18px;margin:18px 0 8px">Why</h2><ul class="reasons">' + res.reasons.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>';
+  const warnHtml = res.warnings.length ? '<div class="notice" style="margin-top:16px">' + res.warnings.map((w) => '<p>' + w + '</p>').join('') + '</div>' : '';
+  const assumptionsHtml = '<p class="small" style="margin-top:12px">Assumptions: ~' + CONFIG.HOURS_PER_TOPIC + ' h per missed topic; “half energy” ≈ 50% of normal study time; “still ill” ≈ 25%. This is not medical advice: the final decision is yours.</p>';
+
+  // A/B test: "numbers" shows the maths up front (HW2 version); "plain" hides it behind a toggle.
+  $('#resultBody').innerHTML = AB_VARIANT === 'plain'
+    ? verdictHtml + warnHtml +
+      '<details class="more" id="numbersToggle"><summary>See the numbers behind this</summary>' + numbersHtml + whyHtml + assumptionsHtml + '</details>'
+    : verdictHtml + numbersHtml + whyHtml + warnHtml + assumptionsHtml;
+
+  const toggle = $('#numbersToggle');
+  if (toggle) {
+    let tracked = false;
+    toggle.addEventListener('toggle', () => {
+      if (toggle.open && !tracked) { tracked = true; track('numbers_expanded', { verdict: verdictKey(res) }); }
+    });
+  }
+
+  const planBtn = '<button class="btn ' + (res.verdict === 'defer' ? 'secondary' : 'primary') + ' block" type="button" id="toPlan">' + (res.verdict === 'defer' ? 'Show catch-up plan anyway' : 'Build my catch-up plan') + '</button>';
+  const letterBtn = res.deadlinePassed ? '' : '<button class="btn ' + (res.verdict === 'defer' ? 'primary' : 'secondary') + ' block" type="button" id="toLetter">Draft deferral request</button>';
+  $('#resultActions').innerHTML = res.verdict === 'defer' ? letterBtn + planBtn : planBtn + letterBtn;
+  $('#toPlan').addEventListener('click', () => {
+    track('next_step_opened', { type: 'plan', verdict: verdictKey(res) });
+    renderPlan(inp, res); show('screen-plan');
+  });
+  const tl = $('#toLetter');
+  if (tl) tl.addEventListener('click', () => {
+    track('next_step_opened', { type: 'letter', verdict: verdictKey(res) });
+    renderLetter(inp, true); show('screen-letter');
+  });
+}
+
+function renderPlan(inp, res) {
+  const plan = buildPlan(inp, res);
+  let html = '';
+  if (plan.topicsCount === 0) {
+    html += '<p class="lead">You didn’t miss any topics. Use the days to review and do practice exams.</p>';
+  } else {
+    html += '<p class="lead">' + plural(plan.topicsCount, 'missed topic', 'missed topics') + ' over ' + plural(inp.daysToExam, 'day', 'days') + ', about <b>' + fmt(plan.daily) + ' h of focused study a day</b>. The last day is for review.</p>';
+  }
+  if (plan.uncovered.length || plan.partial) {
+    const list = (plan.partial ? [plan.partial + ' (partly)'] : []).concat(plan.uncovered);
+    html += '<div class="notice"><p><b>This plan doesn’t fit.</b> Not covered in time: ' + esc(list.join(', ')) + '.</p><p>That is why deferring may be the safer choice.</p></div>';
+  }
+  html += '<ol class="days" style="margin-top:14px">';
+  plan.days.forEach((d) => {
+    let title, detail;
+    if (d.kind === 'review') { title = 'Day ' + d.day + ' · Review'; detail = 'Review all topics and do a practice exam.'; }
+    else if (d.kind === 'buffer') { title = 'Day ' + d.day + ' · Buffer'; detail = 'Practice questions on your weakest topics, or rest.'; }
+    else {
+      title = 'Day ' + d.day;
+      detail = d.items.map((it) => esc(it.topic) + ' · ' + fmt(it.hours) + ' h').join(' + ');
+    }
+    const id = 'day-' + d.day;
+    html += '<li class="day ' + (d.kind === 'study' ? '' : d.kind) + '"><input type="checkbox" id="' + id + '"><label for="' + id + '"><span class="d">' + title + '</span><span>' + detail + '</span></label></li>';
+  });
+  html += '</ol><p class="small" style="margin-top:10px">Tick a day when you finish it.</p>';
+  $('#planBody').innerHTML = html;
+  $('#planBody').querySelectorAll('.day input').forEach((cb) => cb.addEventListener('change', () => cb.closest('.day').classList.toggle('done', cb.checked)));
+}
+
+function renderLetter(inp, reset) {
+  if (reset) letterEdited = false;
+  const l = buildLetter(inp, $('#studentName').value.trim());
+  if (!letterEdited) { $('#letterText').value = l.body; $('#subject').value = l.subject; }
+  const notes = [];
+  if (inp.deferDays > 0) notes.push('Send it within <b>' + plural(inp.deferDays, 'day', 'days') + '</b>.');
+  if (inp.note === 'yes') notes.push('Remember to <b>attach your medical note</b>.');
+  if (inp.noteRequired === 'yes' && inp.note !== 'yes') notes.push('Your university needs a medical note: <b>get one from your doctor</b>.');
+  $('#letterNotice').innerHTML = notes.length ? '<div class="notice">' + notes.map((n) => '<p>' + n + '</p>').join('') + '</div>' : '';
+  $('#copyStatus').textContent = '';
+}
+
+async function copyLetter() {
+  const text = 'Subject: ' + $('#subject').value + '\n\n' + $('#letterText').value;
+  const done = () => { $('#copyStatus').textContent = 'Copied! Paste it into your email.'; track('letter_copied', { copied: true }); };
+  try {
+    await navigator.clipboard.writeText(text);
+    done();
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    document.body.removeChild(ta);
+    if (ok) done(); else {
+      $('#letterText').select();
+      $('#copyStatus').textContent = 'Your browser blocked copying: the text is selected, press Ctrl+C (Cmd+C on Mac).';
+      track('letter_copied', { copied: false }); // the student still wanted the letter: count the intent
+    }
+  }
+}
+
+/* ---------- 6. Analytics + A/B test ---------- */
+// Variant: ?variant=numbers or ?variant=plain forces one (for the demo); otherwise a 50/50 coin flip.
+// Kept in page memory only (no cookies), so a reload can land in the other variant.
+function pickVariant(search, rnd) {
+  const forced = new URLSearchParams(search).get('variant');
+  if (CONFIG.AB_TEST.VARIANTS.includes(forced)) return forced;
+  return rnd < CONFIG.AB_TEST.SHARE_FIRST ? CONFIG.AB_TEST.VARIANTS[0] : CONFIG.AB_TEST.VARIANTS[1];
+}
+const AB_VARIANT = pickVariant(window.location.search, Math.random());
+
+// Verdict as the user saw it ("sit_and_claim" = deferral deadline passed).
+function verdictKey(res) { return res.deadlinePassed ? 'sit_and_claim' : res.verdict; }
+
+// Events carry no health data, names or course names: only the step, the verdict and the variant.
+function track(event, props) {
+  try {
+    if (window.posthog && typeof window.posthog.capture === 'function') {
+      window.posthog.capture(event, Object.assign({ ab_variant: AB_VARIANT }, props || {}));
+    }
+  } catch (e) { /* analytics must never break the app */ }
+}
+
+function initAnalytics() {
+  const key = CONFIG.ANALYTICS.KEY;
+  if (!key || key.indexOf('REPLACE') !== -1) return; // no key yet: the app runs without analytics
+  try {
+    window.posthog.init(key, {
+      api_host: CONFIG.ANALYTICS.API_HOST,
+      ui_host: CONFIG.ANALYTICS.UI_HOST,
+      defaults: '2026-08-30',
+      persistence: 'memory',           // no cookies, no localStorage: nothing to consent to
+      autocapture: false,              // only our named events, never what the student types
+      capture_pageview: false,         // we send our own app_opened event (it carries the variant)
+      disable_session_recording: true
+    });
+    window.posthog.register({ ab_test: CONFIG.AB_TEST.NAME, ab_variant: AB_VARIANT });
+  } catch (e) { /* analytics must never break the app */ }
+}
+
+/* ---------- wiring ---------- */
+let rulesPresetUsed = false;
+
+document.querySelectorAll('.pills').forEach((group) => {
+  group.addEventListener('change', () => {
+    group.querySelectorAll('.pill').forEach((p) => p.classList.toggle('checked', p.querySelector('input').checked));
+  });
+});
+
+document.querySelectorAll('[data-next]').forEach((btn) => btn.addEventListener('click', () => {
+  const current = Number(btn.closest('.screen').id.split('-')[1]);
+  const inp = readInput();
+  if (!validate(current, inp)) return;
+  if (btn.dataset.next === 'result') {
+    lastResult = decide(inp);
+    renderResult(inp, lastResult);
+    show('screen-result');
+    track('recommendation_viewed', { verdict: verdictKey(lastResult), rules_preset_used: rulesPresetUsed });
+  } else {
+    track('step' + current + '_completed');
+    show(STEP_SCREENS[btn.dataset.next]);
+  }
+}));
+
+document.querySelectorAll('[data-back]').forEach((btn) => btn.addEventListener('click', () => show(STEP_SCREENS[btn.dataset.back])));
+document.querySelectorAll('[data-goto]').forEach((btn) => btn.addEventListener('click', () => show('screen-' + btn.dataset.goto)));
+
+$('#presetBtn').addEventListener('click', () => {
+  $('#deferDays').value = CONFIG.PRESET.deferDays;
+  $('#nextWeeks').value = CONFIG.PRESET.nextWeeks;
+  const r = document.querySelector('input[name="noteRequired"][value="' + CONFIG.PRESET.noteRequired + '"]');
+  r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+  ['deferDays', 'nextWeeks', 'noteRequired'].forEach((id) => setErr(id, ''));
+  $('#presetStatus').textContent = 'Filled with typical values. Change them if your handbook says otherwise.';
+  rulesPresetUsed = true;
+});
+
+$('#studentName').addEventListener('input', () => {
+  if (letterEdited) {
+    $('#copyStatus').textContent = 'You edited the text yourself, so the name wasn’t updated automatically.';
+    return;
+  }
+  renderLetter(readInput(), false);
+});
+$('#letterText').addEventListener('input', () => { letterEdited = true; });
+$('#subject').addEventListener('input', () => { letterEdited = true; });
+$('#copyBtn').addEventListener('click', copyLetter);
+
+initAnalytics();
+track('app_opened');
+</script>
+</body>
+</html>

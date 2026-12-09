@@ -1,0 +1,9 @@
+# Local working notes (personal context, not for the public repo)
+CLAUDE.md
+docs/
+
+# Tooling
+.vercel/
+node_modules/
+.DS_Store
+Thumbs.db
