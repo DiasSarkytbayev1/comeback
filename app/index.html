@@ -267,7 +267,7 @@
     <button class="btn secondary block" type="button" data-goto="result">Back to recommendation</button>
   </section>
 
-  <footer>Comeback v0.2 · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
+  <footer>Comeback v0.2<span id="buildTag"></span> · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
 </main>
 
 <!-- PostHog official loader (unchanged, from posthog.com/docs/libraries/js). It only defines window.posthog; nothing loads until posthog.init() is called. -->
@@ -312,7 +312,8 @@ const CONFIG = {
     NAME: 'verdict_numbers',
     VARIANTS: ['numbers', 'plain'],      // numbers = hours needed vs available shown up front (HW2 version)
                                          // plain   = verdict only, numbers behind "See the numbers"
-    SHARE_FIRST: 0.5                     // 50/50 split
+    SHARE_FIRST: 0.5,                    // 50/50 split
+    BUILD_TAG: { numbers: 'A', plain: 'B' } // shown small in the footer, so test notes can be matched to a variant
   }
 };
 
@@ -724,6 +725,7 @@ $('#letterText').addEventListener('input', () => { letterEdited = true; });
 $('#subject').addEventListener('input', () => { letterEdited = true; });
 $('#copyBtn').addEventListener('click', copyLetter);
 
+$('#buildTag').textContent = ' · build ' + CONFIG.AB_TEST.BUILD_TAG[AB_VARIANT];
 initAnalytics();
 track('app_opened');
 </script>
