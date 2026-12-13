@@ -117,8 +117,9 @@
     <p class="lead">Ill for weeks before an exam? In about 3 minutes we help you decide: sit the exam or defer it.</p>
 
     <div class="field">
-      <label for="weeks">How many weeks were you ill?</label>
-      <input id="weeks" type="number" inputmode="numeric" min="1" max="20" placeholder="e.g. 3">
+      <label for="weeks">How long have you been ill so far? (weeks)</label>
+      <input id="weeks" type="number" inputmode="numeric" min="1" max="20" placeholder="e.g. 3" aria-describedby="hint-weeks">
+      <p class="hint" id="hint-weeks">Count up to today, even if you are still ill.</p>
       <p class="error" id="err-weeks"></p>
     </div>
 
@@ -459,7 +460,7 @@ function buildLetter(inp, name) {
   const body =
     'Dear Student Office,\n\n' +
     'I am writing to request a deferral of my ' + course + ' exam, which is in ' + plural(inp.daysToExam, 'day', 'days') + '.\n\n' +
-    'I was ill for ' + plural(inp.weeks, 'week', 'weeks') + ' this semester and missed ' + inp.missedTopics + ' of the ' + inp.totalTopics + ' topics of the course. ' + cond + ' ' +
+    'I have been ill for ' + plural(inp.weeks, 'week', 'weeks') + ' this semester and missed ' + inp.missedTopics + ' of the ' + inp.totalTopics + ' topics of the course. ' + cond + ' ' +
     'I do not believe I can prepare properly in the time left, so I would like to sit the exam at the next opportunity (in about ' + plural(inp.nextWeeks, 'week', 'weeks') + ').\n\n' +
     note + '\n\n' +
     'Please let me know if you need any further information or documents.\n\n' +
