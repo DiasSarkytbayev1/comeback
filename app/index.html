@@ -97,6 +97,15 @@
   .day .tname::placeholder { font-weight: 400; }
   .day .how { font-size: 14px; color: var(--muted); }
   .day.done .body, .day.done .tname { text-decoration: line-through; color: var(--muted); }
+  [hidden] { display: none !important; }
+  .opt { align-items: flex-start; }
+  .opt .body { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-weight: 400; }
+  .opt .body b { font-size: 16px; }
+  .opt .advice { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--sit); }
+  .lvl { font-weight: 600; font-size: 14px; }
+  .lvl.fits { color: var(--sit); } .lvl.tight { color: var(--mid); } .lvl.no { color: var(--error); }
+  .examrow { display: flex; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .examrow > span { flex: 1; min-width: 0; }
   .status { font-size: 14px; font-weight: 600; color: var(--sit); margin: 0; min-height: 20px; }
   details.more { margin-top: 16px; }
   details.more > summary { min-height: 48px; display: flex; align-items: center; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); font-weight: 600; cursor: pointer; list-style: none; }
@@ -156,7 +165,7 @@
   <!-- STEP 2: Your exam -->
   <section class="screen" id="screen-2" aria-labelledby="h-2">
     <h1 id="h-2">Your exam</h1>
-    <p class="lead">The exam you are most worried about.</p>
+    <p class="lead" id="lead-2">The exam you are most worried about.</p>
 
     <div class="field">
       <label for="course">Course name</label>
@@ -183,14 +192,14 @@
     <p class="hint" id="hint-topics">One topic is usually one week or one chapter of this course. Count only topics your class has already covered, not future ones. If you miss more later, update this number.</p>
     <p class="error" id="err-topics"></p>
 
-    <div class="field">
+    <div class="field" id="hoursField">
       <label for="hours">Hours you can study per day (when healthy)</label>
       <input id="hours" type="number" inputmode="decimal" min="0.5" max="12" step="0.5" placeholder="e.g. 2">
       <p class="error" id="err-hours"></p>
     </div>
 
     <div class="actions">
-      <button class="btn secondary" type="button" data-back="1">Back</button>
+      <button class="btn secondary" type="button" id="back2">Back</button>
       <button class="btn primary" type="button" data-next="3">Next</button>
     </div>
   </section>
@@ -198,7 +207,8 @@
   <!-- STEP 3: University rules -->
   <section class="screen" id="screen-3" aria-labelledby="h-3">
     <h1 id="h-3">Your university’s rules</h1>
-    <p class="lead">Look for “extenuating circumstances” or “deferral” in your student handbook. Not sure? Use typical rules.</p>
+    <p class="lead" id="lead-3b" hidden>We copied the rules from your first exam. <b>Check the next chance to sit this exam</b>: it can be different for each course.</p>
+    <p class="lead" id="lead-3">Look for “extenuating circumstances” or “deferral” in your student handbook. Not sure? Use typical rules.</p>
 
     <button class="btn preset block" type="button" id="presetBtn">Fill in typical EU rules</button>
     <p class="status" id="presetStatus" aria-live="polite"></p>
@@ -236,7 +246,22 @@
     <h1 id="h-result" tabindex="-1">Our recommendation</h1>
     <div id="resultBody"></div>
     <div class="actions" style="flex-direction:column" id="resultActions"></div>
-    <button class="linkbtn" type="button" data-back="1">Edit my answers</button>
+    <div>
+      <button class="btn secondary block" type="button" data-add-exam>Add another exam</button>
+      <p class="small" style="margin-top:6px">Missed classes in more than one course? Compare up to 3 exams and decide which to sit now.</p>
+    </div>
+    <button class="linkbtn" type="button" data-edit-answers>Edit my answers</button>
+  </section>
+
+  <!-- COMPARE 2–3 EXAMS -->
+  <section class="screen" id="screen-compare" aria-labelledby="h-compare">
+    <h1 id="h-compare" tabindex="-1">Which exam to sit now?</h1>
+    <div id="compareBody"></div>
+    <div id="compareNotices"></div>
+    <div class="actions" style="flex-direction:column" id="compareActions"></div>
+    <div id="examList"></div>
+    <button class="btn secondary block" type="button" data-add-exam>Add another exam</button>
+    <button class="linkbtn" type="button" data-edit-answers>Edit my answers</button>
   </section>
 
   <!-- PLAN -->
@@ -271,7 +296,7 @@
     <button class="btn secondary block" type="button" data-goto="result">Back to recommendation</button>
   </section>
 
-  <footer>Comeback v0.4<span id="buildTag"></span> · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
+  <footer>Comeback v0.5<span id="buildTag"></span> · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
 </main>
 
 <!-- PostHog official loader (unchanged, from posthog.com/docs/libraries/js). It only defines window.posthog; nothing loads until posthog.init() is called. -->
@@ -285,7 +310,7 @@
    Structure:
      1. CONFIG      – assumptions, analytics and A/B settings, in one place
      2. readInput() – collects the form into one object
-     3. decide()    – pure decision logic (no DOM)
+     3. decide() for one exam, compareExams() for 2–3 exams – pure decision logic (no DOM)
      4. buildPlan() / buildLetter() – pure generators (no DOM)
      5. UI          – screens, validation, rendering
      6. Analytics + A/B test – PostHog events and the variant split.
@@ -303,6 +328,7 @@ const CONFIG = {
   SIT_RATIO: 1.2,              // ≥120% of needed time  → Sit
   BORDER_RATIO: 0.8,           // 80–120%               → Borderline; below → Defer
   STILL_ILL_EXAM_DAYS: 7,      // still ill and exam within a week → Defer
+  MAX_EXAMS: 3,                // more exams = too many options for a tired student
   LONG_WAIT_WEEKS: 16,         // next sitting later than this = a whole semester
   PRESET: { deferDays: 5, nextWeeks: 12, noteRequired: 'yes' }, // "typical EU rules" (example values)
 
@@ -328,9 +354,12 @@ const radio = (name) => { const r = document.querySelector('input[name="' + name
 const fmt = (h) => { const r = Math.round(h * 10) / 10; return (r % 1 === 0 ? r.toFixed(0) : r.toFixed(1)); };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const joinNames = (list) => list.map((e) => e.course).join(', ').replace(/, ([^,]*)$/, ' and $1');
 
 /* ---------- 2. Input ---------- */
-const topicNames = []; // typed on the plan screen; kept when the student edits the answers
+let exams = [];       // answers per exam; more than one = the compare screen
+let current = 0;      // which exam the form shows
+let topicNames = [];  // of the current exam: typed on the plan screen, kept when the student edits the answers
 function readInput() {
   return {
     weeks: num('weeks'),
@@ -427,6 +456,128 @@ function decide(inp) {
   return { verdict, ratio, hoursNeeded, hoursAvailable, dailyReal, studyDays, reasons, warnings, deadlinePassed, canDefer, illAndClose };
 }
 
+/* ---------- 3b. Several exams (pure) ---------- */
+const dailyHours = (inp) => inp.hoursPerDay * CONFIG.ENERGY[inp.condition].factor;
+
+// Exams share the same study hours. Work in date order (earliest exam first); the day before
+// each exam is for review and the exam day itself has no study. Returns the tightest point.
+function examLoad(list, daily) {
+  const busy = new Set();
+  list.forEach((e) => { if (e.daysToExam >= 2) busy.add(e.daysToExam); busy.add(e.daysToExam + 1); });
+  let need = 0;
+  let worst = { ratio: Infinity, need: 0, hours: 0, exam: null };
+  [...list].sort((a, b) => a.daysToExam - b.daysToExam).forEach((e) => {
+    need += e.missedTopics * CONFIG.HOURS_PER_TOPIC;
+    let studyDays = 0;
+    for (let d = 1; d <= e.daysToExam; d++) if (!busy.has(d)) studyDays++;
+    const hours = studyDays * daily;
+    const ratio = need === 0 ? Infinity : hours / need;
+    if (ratio <= worst.ratio) worst = { ratio, need, hours, exam: e };
+  });
+  return worst;
+}
+
+const LEVEL_RANK = { fits: 3, tight: 2, none: 1, no: 0 };
+
+// Every way to split the exams into "sit now" and "defer", the useful ones first.
+// best = our advice; null = no safe option, so the student compares and chooses.
+function compareExams(exams) {
+  const daily = dailyHours(exams[0]);
+  const ill = exams[0].condition === 'ill';
+  const stuck = exams.filter((e) => e.deferDays === 0); // deadline passed: can't be deferred
+  const unsafe = exams.filter((e) => ill && e.daysToExam <= CONFIG.STILL_ILL_EXAM_DAYS && e.deferDays > 0);
+  const options = [];
+  for (let mask = 0; mask < 2 ** exams.length; mask++) {
+    const sit = exams.filter((e, i) => mask & (1 << i));
+    const defer = exams.filter((e) => !sit.includes(e));
+    if (defer.some((e) => stuck.includes(e)) || sit.some((e) => unsafe.includes(e))) continue;
+    const load = examLoad(sit, daily);
+    const level = !sit.length ? 'none' : load.ratio >= CONFIG.SIT_RATIO ? 'fits' : load.ratio >= CONFIG.BORDER_RATIO ? 'tight' : 'no';
+    options.push({ sit, defer, load, level, wait: defer.reduce((sum, e) => sum + e.nextWeeks, 0) });
+  }
+  const most = Math.max(...options.map((o) => o.sit.length));
+  const inside = (a, b) => a.sit.length < b.sit.length && a.sit.every((e) => b.sit.includes(e));
+  const isUseful = (o) => {
+    if (o.level === 'none') return !options.some((p) => p.level === 'fits');
+    if (o.level === 'no') return o.sit.length === most || o.sit.length === stuck.length;
+    return !options.some((p) => inside(o, p) && LEVEL_RANK[p.level] >= LEVEL_RANK[o.level]);
+  };
+  options.sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level]
+    || (a.level === 'no' ? a.sit.length - b.sit.length : b.sit.length - a.sit.length)
+    || a.wait - b.wait || b.load.ratio - a.load.ratio);
+
+  const useful = options.filter(isUseful);
+  const none = useful.find((o) => o.level === 'none');
+  const tight = useful.filter((o) => o.level === 'tight');
+  let best = useful[0].level === 'fits' ? useful[0] : null;
+  if (!best && ill && none) best = none;
+  if (!best && stuck.length) best = tight.find((o) => o.sit.length === stuck.length) || null; // nothing left to choose
+  if (!best && !tight.length) best = none || useful[0];
+
+  const top = (best ? [best] : []).concat(useful.filter((o) => o !== best));
+  let shown = top.slice(0, 4);
+  const everything = options.find((o) => o.sit.length === exams.length);
+  if (everything && !shown.includes(everything)) shown = shown.slice(0, 3).concat(everything); // always answer "why not all?"
+  return { options: shown, more: options.filter((o) => !shown.includes(o)), best, everything, enoughForAll: !!everything && everything.level === 'fits', stuck, unsafe, daily, hoursHealthy: exams[0].hoursPerDay, ill, count: exams.length };
+}
+
+function compareVerdict(cmp) {
+  const b = cmp.best;
+  const both = cmp.count === 2 ? 'both' : 'all ' + cmp.count;
+  if (!b) return { cls: 'v-mid', tag: 'Verdict: Borderline', title: 'It’s your call', line: 'No option gives you a safe buffer. Compare them and choose.' };
+  if (b.level === 'none') {
+    return { cls: 'v-defer', tag: 'Verdict: Defer', title: 'Defer ' + both + ' exams',
+      line: cmp.ill ? 'You are still ill: your health comes first.' : 'You don’t have enough time to catch up safely.' };
+  }
+  const late = b.level !== 'fits';
+  if (!b.defer.length) {
+    return late ? { cls: 'v-mid', tag: 'Verdict: Borderline', title: 'Sit, and file a claim', line: 'You can’t defer any more. Sit only if you are well enough, and file a claim.' }
+      : { cls: 'v-sit', tag: 'Verdict: Sit', title: 'Sit ' + both + ' exams', line: 'You have enough time for ' + both + ', with some buffer.' };
+  }
+  return { cls: late ? 'v-mid' : 'v-sit', tag: 'Verdict: Sit and defer', title: 'Sit ' + joinNames(b.sit) + '. Defer ' + joinNames(b.defer) + '.',
+    line: late ? 'Time is short even for ' + joinNames(b.sit) + ', but it can’t be deferred any more.'
+      : !cmp.everything ? 'You are still ill, so the closest exam has to wait.'
+      : cmp.everything.load.ratio >= 1 ? 'Sitting ' + both + ' is possible, but with no room for a bad day.' : 'There isn’t enough time for ' + both + '.' };
+}
+
+function compareReasons(cmp) {
+  const b = cmp.best, all = cmp.everything, reasons = [];
+  const both = cmp.count === 2 ? 'both' : 'all ' + cmp.count;
+  cmp.unsafe.forEach((e) => reasons.push('You are still ill and the ' + e.course + ' exam is in ' + plural(e.daysToExam, 'day', 'days') + ': your health comes first.'));
+  if (all && all.load.need > 0) {
+    reasons.push('To sit ' + both + ', you need about ' + fmt(all.load.need) + ' h of catching up before the ' + all.load.exam.course + ' exam, and you have about ' + fmt(all.load.hours) + ' h.');
+  }
+  reasons.push(cmp.daily !== cmp.hoursHealthy
+    ? 'We count about ' + fmt(cmp.daily) + ' h of focused study a day, shared between your exams.'
+    : 'You have ' + fmt(cmp.daily) + ' h a day, shared between your exams.');
+  cmp.stuck.forEach((e) => reasons.push(e.course + ' can’t be deferred any more: the deadline has passed.'));
+  if (b && b.level === 'fits' && b.defer.length) {
+    const rival = cmp.options.find((o) => o !== b && o.level === 'fits' && o.sit.length === b.sit.length);
+    if (!rival) reasons.push('Without ' + joinNames(b.defer) + ', you have enough time for the rest.');
+    else if (b.wait < rival.wait && b.defer.length === 1) reasons.push('Deferring ' + b.defer[0].course + ' costs you less time: the next sitting is in ' + plural(b.wait, 'week', 'weeks') + ', not ' + rival.wait + '.');
+    else if (b.wait < rival.wait) reasons.push('This option has the shortest total wait for the next sittings.');
+    else reasons.push('The wait is the same for both options, so we chose the one that leaves you more study time.');
+  }
+  return reasons;
+}
+
+// What to do for the option the student picked (HTML, course names escaped)
+function optionNotices(o) {
+  const notes = o.defer.map((e) => '<b>' + esc(e.course) + '</b>: request the deferral within <b>' + plural(e.deferDays, 'day', 'days') + '</b>.');
+  const note = (o.sit[0] || o.defer[0]).note;
+  if (o.defer.some((e) => e.noteRequired === 'yes')) {
+    if (note === 'no') notes.push('Your university needs a medical note to defer, and you don’t have one. <b>See your doctor now</b>, before the deadline.');
+    if (note === 'can') notes.push('Get your medical note <b>now</b>: you will need it to defer.');
+  }
+  const late = o.sit.filter((e) => e.deferDays === 0);
+  if (late.length && o.level !== 'fits') {
+    notes.push((o.sit[0].condition === 'ill' ? 'If you are too ill to sit, <b>contact your student office today</b>. F' : 'F') + 'ile an <b>extenuating circumstances claim</b> for ' + esc(joinNames(late)) + ', so your illness is taken into account.');
+  } else if (o.level === 'no') {
+    notes.push('There is <b>not enough time</b> for this option. The risk of failing is high.');
+  }
+  return notes;
+}
+
 /* ---------- 4a. Catch-up plan (pure) ---------- */
 // What to do in this block: first half of a topic = learn, second half = practise
 function studyStep(start, end) {
@@ -437,51 +588,65 @@ function studyStep(start, end) {
   return end >= H - e ? 'Read the slides and notes, then solve practice questions.' : 'Read the slides and notes, then start practice questions.';
 }
 
-function buildPlan(inp, res) {
+// One plan for one or several exams: earliest exam first, a review day before each exam
+function buildPlan(exams, daily) {
   const H = CONFIG.HOURS_PER_TOPIC;
-  const topics = [];
-  for (let i = 0; i < inp.missedTopics; i++) topics.push(inp.topicNames[i] || ('Topic ' + (i + 1)));
+  const queue = [];
+  exams.map((e, i) => i).sort((a, b) => exams[a].daysToExam - exams[b].daysToExam).forEach((i) => {
+    for (let t = 0; t < exams[i].missedTopics; t++) queue.push({ exam: i, index: t, topic: exams[i].topicNames[t] || ('Topic ' + (t + 1)) });
+  });
 
   const days = [];
-  let ti = 0, left = H;
-  for (let d = 1; d <= res.studyDays; d++) {
-    let cap = res.dailyReal;
+  const lastDay = Math.max(...exams.map((e) => e.daysToExam));
+  let q = 0, left = H, covered = 0;
+  for (let d = 1; d <= lastDay; d++) {
+    const review = exams.filter((e) => e.daysToExam === d && d >= 2);
+    const sitting = exams.filter((e) => e.daysToExam + 1 === d);
+    if (review.length || sitting.length) { days.push({ day: d, kind: sitting.length ? 'exam' : 'review', review, sitting, items: [] }); continue; }
+    while (q < queue.length && exams[queue[q].exam].daysToExam < d) { q++; left = H; } // that exam is over
+    let cap = daily;
     const items = [];
-    while (cap > 0.01 && ti < topics.length) {
+    while (cap > 0.01 && q < queue.length) {
       const take = Math.min(cap, left);
-      items.push({ topic: topics[ti], index: ti, first: left > H - 0.01, hours: take, step: studyStep(H - left, H - left + take) });
+      items.push({ ...queue[q], first: left > H - 0.01, hours: take, step: studyStep(H - left, H - left + take) });
       cap -= take; left -= take;
-      if (left <= 0.01) { ti++; left = H; }
+      if (left <= 0.01) { q++; covered++; left = H; }
     }
     days.push({ day: d, kind: items.length ? 'study' : 'buffer', items });
   }
-  if (inp.daysToExam >= 2) days.push({ day: inp.daysToExam, kind: 'review', items: [] });
-
-  // ti = how many missed topics are finished before the exam
-  return { days, covered: ti, fits: ti === topics.length, daily: res.dailyReal, topicsCount: topics.length };
+  return { days, covered, fits: covered === queue.length, daily, topicsCount: queue.length, several: exams.length > 1 };
 }
 
-const DAY_TEXT = { review: 'Review all topics and do a practice exam.', buffer: 'Practice questions on your weakest topics, or rest.' };
+const DAY_TITLE = { review: ' · Review', buffer: ' · Buffer', exam: ' · Exam', study: '' };
+function dayText(d, several) {
+  if (d.kind === 'buffer') return 'Practice questions on your weakest topics, or rest.';
+  if (d.kind === 'exam') return joinNames(d.sitting) + (d.sitting.length > 1 ? ' exams.' : ' exam.') + (d.review.length ? ' Then review ' + joinNames(d.review) + '.' : '');
+  return several ? 'Review ' + joinNames(d.review) + ' and do a practice exam.' : 'Review all topics and do a practice exam.';
+}
 function fitText(plan) {
-  return plan.covered === 0 ? 'Before the exam you can’t finish even one missed topic.'
-    : 'Before the exam you can finish only ' + plan.covered + ' of your ' + plan.topicsCount + ' missed topics.';
+  const before = plan.several ? 'Before the exams' : 'Before the exam';
+  return plan.covered === 0 ? before + ' you can’t finish even one missed topic.'
+    : before + ' you can finish only ' + plan.covered + ' of your ' + plan.topicsCount + ' missed topics.';
 }
 
 // Plain text for "Copy plan": the student pastes it into notes
-function buildPlanText(inp, res, done, today) {
-  const plan = buildPlan(inp, res);
-  const lines = ['Catch-up plan: ' + inp.course + ' (exam in ' + plural(inp.daysToExam, 'day', 'days') + ')', 'Day 1 = ' + today];
+function buildPlanText(exams, daily, done, today) {
+  const plan = buildPlan(exams, daily);
+  const lines = ['Catch-up plan: ' + exams.map((e) => e.course + ' (exam in ' + plural(e.daysToExam, 'day', 'days') + ')').join(', '), 'Day 1 = ' + today];
   if (!plan.fits) lines.push('This plan doesn’t fit. ' + fitText(plan));
   lines.push('');
   plan.days.forEach((d) => {
-    const what = d.kind === 'study' ? d.items.map((it) => it.topic + ', ' + fmt(it.hours) + ' h: ' + it.step).join(' Then ') : DAY_TEXT[d.kind];
+    const what = d.kind === 'study'
+      ? d.items.map((it) => (plan.several ? exams[it.exam].course + ': ' : '') + it.topic + ', ' + fmt(it.hours) + ' h: ' + it.step).join(' Then ')
+      : dayText(d, plan.several);
     lines.push((done.has(d.day) ? '[x] ' : '[ ] ') + 'Day ' + d.day + ': ' + what);
   });
   return lines.join('\n');
 }
 
 /* ---------- 4b. Deferral letter (pure) ---------- */
-function buildLetter(inp, name) {
+// otherExams = how many more exams the student has in the same period
+function buildLetter(inp, name, otherExams = 0) {
   const course = inp.course || 'my course';
   const cond = {
     recovered: 'I have now recovered, but the time left is not enough to catch up on what I missed.',
@@ -493,11 +658,12 @@ function buildLetter(inp, name) {
     can: 'I will send a medical note from my doctor as soon as I receive it.',
     no: 'I can provide further evidence of my illness if needed.'
   }[inp.note];
+  const others = !otherExams ? '' : 'I also have ' + (otherExams === 1 ? 'another exam' : otherExams + ' other exams') + ' in the same period, and there is not enough time to catch up for ' + (otherExams === 1 ? 'both' : 'all of them') + '. ';
   const subject = 'Request to defer the ' + course + ' exam (extenuating circumstances)';
   const body =
     'Dear Student Office,\n\n' +
     'I am writing to request a deferral of my ' + course + ' exam, which is in ' + plural(inp.daysToExam, 'day', 'days') + '.\n\n' +
-    'I have been ill for ' + plural(inp.weeks, 'week', 'weeks') + ' this semester and missed ' + inp.missedTopics + ' of the ' + inp.totalTopics + ' topics of the course. ' + cond + ' ' +
+    'I have been ill for ' + plural(inp.weeks, 'week', 'weeks') + ' this semester and missed ' + inp.missedTopics + ' of the ' + inp.totalTopics + ' topics of the course. ' + cond + ' ' + others +
     'I do not believe I can prepare properly in the time left, so I would like to sit the exam at the next opportunity (in about ' + plural(inp.nextWeeks, 'week', 'weeks') + ').\n\n' +
     note + '\n\n' +
     'Please let me know if you need any further information or documents.\n\n' +
@@ -516,11 +682,11 @@ function show(id) {
   el.classList.add('active');
   const m = id.match(/^screen-(\d)$/);
   if (m) {
-    $('#stepLabel').textContent = 'Step ' + m[1] + ' of 3';
+    $('#stepLabel').textContent = (current > 0 ? 'Exam ' + (current + 1) + ' · ' : '') + 'Step ' + m[1] + ' of 3';
     $('#progressBar').style.width = (Number(m[1]) * 33.34) + '%';
     $('#progressWrap').style.visibility = 'visible';
   } else {
-    $('#stepLabel').textContent = { 'screen-result': 'Recommendation', 'screen-plan': 'Catch-up plan', 'screen-letter': 'Deferral request' }[id] || '';
+    $('#stepLabel').textContent = { 'screen-result': 'Recommendation', 'screen-compare': 'Your exams', 'screen-plan': 'Catch-up plan', 'screen-letter': 'Deferral request' }[id] || '';
     $('#progressWrap').style.visibility = 'hidden';
   }
   window.scrollTo(0, 0);
@@ -601,39 +767,140 @@ function renderResult(inp, res) {
   $('#resultActions').innerHTML = res.verdict === 'defer' ? letterBtn + planBtn : planBtn + letterBtn;
   $('#toPlan').addEventListener('click', () => {
     track('next_step_opened', { type: 'plan', verdict: verdictKey(res) });
-    renderPlan(inp, res); show('screen-plan');
+    renderPlan([inp], res.dailyReal, res, res.canDefer ? 'That is why deferring may be the safer choice. If you do sit, start with the topics that carry the most marks.' : 'Start with the topics that carry the most marks.');
+    show('screen-plan');
   });
   const tl = $('#toLetter');
   if (tl) tl.addEventListener('click', () => {
     track('next_step_opened', { type: 'letter', verdict: verdictKey(res) });
-    renderLetter(inp, true); show('screen-letter');
+    renderLetter(inp, 0, true); show('screen-letter');
   });
 }
 
-let planState = null; // { inp, res, done }: ticks survive a visit to another screen
-function renderPlan(inp, res) {
-  const done = planState && planState.res === res ? planState.done : new Set();
-  planState = { inp, res, done };
-  const plan = buildPlan(inp, res);
+/* Several exams: the form always edits exams[current] */
+const EXAM_INPUTS = { course: 'course', days: 'daysToExam', total: 'totalTopics', missed: 'missedTopics' };
+const RULE_INPUTS = { deferDays: 'deferDays', nextWeeks: 'nextWeeks' };
+
+function loadExam(i) {
+  const e = exams[i]; // undefined = a new exam: empty course fields, rules copied from the last one
+  current = i;
+  topicNames = e ? e.topicNames : [];
+  Object.keys(EXAM_INPUTS).forEach((id) => { $('#' + id).value = e ? e[EXAM_INPUTS[id]] : ''; });
+  if (e) {
+    Object.keys(RULE_INPUTS).forEach((id) => { $('#' + id).value = e[RULE_INPUTS[id]]; });
+    const r = document.querySelector('input[name="noteRequired"][value="' + e.noteRequired + '"]');
+    r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  $('#h-2').textContent = ['Your exam', 'Your second exam', 'Your third exam'][i];
+  $('#lead-2').textContent = i === 0 ? 'The exam you are most worried about.' : 'Your ' + fmt(exams[0].hoursPerDay) + ' study hours a day are shared between your exams, so you don’t enter them again.';
+  $('#hoursField').hidden = i > 0; // one answer for all exams
+  $('#lead-3').hidden = i > 0; $('#lead-3b').hidden = i === 0;
+  $('#presetStatus').textContent = '';
+  document.querySelectorAll('#screen-2 .error, #screen-3 .error').forEach((el) => { el.textContent = ''; });
+}
+
+function saveExam(inp) {
+  const before = exams[current];
+  if (before && before.course !== inp.course) inp.topicNames = topicNames = []; // another course: the old topic names don’t belong here
+  exams[current] = inp;
+  exams.forEach((e) => { ['weeks', 'condition', 'note', 'hoursPerDay'].forEach((k) => { e[k] = inp[k]; }); });
+}
+
+function showResults() {
+  if (exams.length > 1) { renderCompare(); show('screen-compare'); return; }
+  lastResult = decide(exams[0]);
+  renderResult(exams[0], lastResult);
+  show('screen-result');
+}
+
+const LEVEL_TEXT = { fits: 'Enough time', tight: 'Tight: no room for a bad day', no: 'Not enough time', none: 'No exam in this period' };
+
+function optionHtml(o, i, isBest) {
+  const title = !o.defer.length ? 'Sit ' + (o.sit.length === 2 ? 'both' : 'all ' + o.sit.length) : o.sit.length ? 'Sit ' + joinNames(o.sit) : 'Defer ' + (o.defer.length === 2 ? 'both' : 'all ' + o.defer.length);
+  const wait = o.defer.map((e) => (o.sit.length ? 'Defer ' : '') + e.course + ': next sitting in ' + plural(e.nextWeeks, 'week', 'weeks'));
+  const cover = AB_VARIANT === 'plain' || !o.sit.length ? '' : o.load.ratio === Infinity ? ' · nothing to catch up' : ' · ' + Math.round(o.load.ratio * 100) + '% of the time you need';
+  return '<label class="pill opt"><input type="radio" name="examOption" value="' + i + '"><span class="body">' +
+    (isBest ? '<span class="advice">Our advice</span>' : '') + '<b>' + esc(title) + '</b>' +
+    wait.map((w) => '<span>' + esc(w) + '</span>').join('') +
+    '<span class="lvl ' + o.level + '">' + LEVEL_TEXT[o.level] + cover + '</span></span></label>';
+}
+
+function renderCompare() {
+  const cmp = compareExams(exams);
+  const v = compareVerdict(cmp);
+  const list = cmp.options.concat(cmp.more);
+  const why = '<h2 style="font-size:18px;margin:18px 0 8px">Why</h2><ul class="reasons">' + compareReasons(cmp).map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+    '<p class="small" style="margin-top:12px">Assumptions: ~' + CONFIG.HOURS_PER_TOPIC + ' h per missed topic; the day before each exam is for review. This is not medical advice: the final decision is yours.</p>';
+  $('#compareBody').innerHTML =
+    '<div class="verdict ' + v.cls + '" role="status"><span class="tag">' + v.tag + '</span><span class="title" style="font-size:24px">' + esc(v.title) + '</span><p>' + esc(v.line) + '</p></div>' +
+    '<h2 style="font-size:18px;margin:18px 0 4px">Your options</h2><p class="small" style="margin-bottom:10px">You know which course matters most to you. Choose an option to see the next step.</p>' +
+    '<div class="pills stack" id="examOptions">' + cmp.options.map((o, i) => optionHtml(o, i, o === cmp.best)).join('') +
+      (cmp.more.length ? '<details class="more" style="margin-top:0"><summary>Other options</summary><div class="pills stack" style="margin-top:8px">' + cmp.more.map((o, i) => optionHtml(o, cmp.options.length + i, false)).join('') + '</div></details>' : '') + '</div>' +
+    (AB_VARIANT === 'plain' ? '<details class="more"><summary>See the numbers behind this</summary>' + why + '</details>' : why);
+
+  const pick = (o) => {
+    document.querySelectorAll('#examOptions .pill').forEach((p) => p.classList.toggle('checked', p.querySelector('input').checked));
+    renderOption(o, cmp.enoughForAll ? 0 : exams.length - 1);
+  };
+  document.querySelectorAll('input[name="examOption"]').forEach((r) => r.addEventListener('change', () => pick(list[Number(r.value)])));
+  if (cmp.best) { document.querySelector('input[name="examOption"][value="0"]').checked = true; pick(cmp.best); }
+  else { $('#compareNotices').innerHTML = ''; $('#compareActions').innerHTML = ''; }
+
+  $('#examList').innerHTML = '<h2 style="font-size:18px;margin:0 0 4px">Your exams</h2>' + exams.map((e, i) =>
+    '<div class="examrow"><span><b>' + esc(e.course) + '</b> · in ' + plural(e.daysToExam, 'day', 'days') + ' · ' + e.missedTopics + ' of ' + e.totalTopics + ' topics missed</span>' +
+    '<button class="linkbtn" type="button" data-edit="' + i + '" aria-label="Edit ' + esc(e.course) + '">Edit</button><button class="linkbtn" type="button" data-remove="' + i + '" aria-label="Remove ' + esc(e.course) + '">Remove</button></div>').join('');
+  $('#examList').querySelectorAll('[data-edit]').forEach((b) => b.addEventListener('click', () => { loadExam(Number(b.dataset.edit)); show('screen-2'); }));
+  $('#examList').querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => { exams.splice(Number(b.dataset.remove), 1); loadExam(0); showResults(); }));
+  document.querySelector('#screen-compare [data-add-exam]').hidden = exams.length >= CONFIG.MAX_EXAMS;
+}
+
+// Next steps for the option the student picked. others = exams the letter may mention:
+// 0 when there is time for all of them, because the letter must stay true
+function renderOption(o, others) {
+  const notes = optionNotices(o);
+  $('#compareNotices').innerHTML = notes.length ? '<div class="notice">' + notes.map((n) => '<p>' + n + '</p>').join('') + '</div>' : '';
+  $('#compareActions').innerHTML =
+    (o.sit.length ? '<button class="btn primary block" type="button" id="jointPlanBtn">Build my catch-up plan</button>' : '') +
+    o.defer.map((e, i) => '<button class="btn ' + (o.sit.length ? 'secondary' : 'primary') + ' block" type="button" data-letter="' + i + '">Draft deferral request: ' + esc(e.course) + '</button>').join('');
+  const planBtn = $('#jointPlanBtn');
+  if (planBtn) planBtn.addEventListener('click', () => {
+    track('next_step_opened', { type: 'plan', verdict: 'several_exams' });
+    renderPlan(o.sit, dailyHours(o.sit[0]), o, 'Choose another option, or start with the topics that carry the most marks.');
+    show('screen-plan');
+  });
+  document.querySelectorAll('#compareActions [data-letter]').forEach((b) => b.addEventListener('click', () => {
+    track('next_step_opened', { type: 'letter', verdict: 'several_exams' });
+    renderLetter(o.defer[Number(b.dataset.letter)], others, true);
+    show('screen-letter');
+  }));
+}
+
+let planState = null; // { list, daily, key, done }: ticks survive a visit to another screen
+// list = exams to sit, key = the result or option this plan belongs to, advice = what to do if the plan doesn’t fit
+function renderPlan(list, daily, key, advice) {
+  const done = planState && planState.key === key ? planState.done : new Set();
+  planState = { list, daily, key, done };
+  const plan = buildPlan(list, daily);
+  const lastDay = Math.max(...list.map((e) => e.daysToExam));
+  const reviewText = plan.several ? ' The day before each exam is for review.' : lastDay >= 2 ? ' The last day is for review.' : '';
   let html = plan.topicsCount === 0
     ? '<p class="lead">You didn’t miss any topics. Use the days to review and do practice exams.</p>'
-    : '<p class="lead">' + plural(plan.topicsCount, 'missed topic', 'missed topics') + ' over ' + plural(inp.daysToExam, 'day', 'days') + ', about <b>' + fmt(plan.daily) + ' h of focused study a day</b>.' + (inp.daysToExam >= 2 ? ' The last day is for review.' : '') + '</p>';
+    : '<p class="lead">' + plural(plan.topicsCount, 'missed topic', 'missed topics') + (plan.several ? ' in ' + esc(joinNames(list)) : '') + ' over ' + plural(lastDay, 'day', 'days') + ', about <b>' + fmt(plan.daily) + ' h of focused study a day</b>.' + reviewText + '</p>';
   if (!plan.fits) {
-    html += '<div class="notice" style="margin-top:14px"><p><b>This plan doesn’t fit.</b> ' + fitText(plan) + '</p><p>' +
-      (res.canDefer ? 'That is why deferring may be the safer choice. If you do sit, start' : 'Start') + ' with the topics that carry the most marks.</p></div>';
+    html += '<div class="notice" style="margin-top:14px"><p><b>This plan doesn’t fit.</b> ' + fitText(plan) + '</p><p>' + advice + '</p></div>';
   }
   html += '<h2 style="font-size:18px;margin:18px 0 4px">What to study each day</h2><p class="small">' +
     (plan.topicsCount ? 'Type the name of each topic (look at your syllabus). ' : '') + 'Tick a day when you finish it. <b id="planProgress"></b></p><ol class="days" style="margin-top:12px">';
   plan.days.forEach((d) => {
     const id = 'day-' + d.day;
     const isDone = done.has(d.day);
-    const title = 'Day ' + d.day + ({ review: ' · Review', buffer: ' · Buffer' }[d.kind] || '');
-    const detail = d.kind !== 'study' ? '<span>' + DAY_TEXT[d.kind] + '</span>' : d.items.map((it) =>
-      '<div class="item">' + (it.first
-        ? '<input class="tname" type="text" autocomplete="off" maxlength="60" placeholder="Name of topic ' + (it.index + 1) + '" aria-label="Name of topic ' + (it.index + 1) + '" data-topic="' + it.index + '" value="' + esc(topicNames[it.index] || '') + '">'
-        : '<span><b data-name="' + it.index + '">' + esc(it.topic) + '</b> (continued)</span>') +
+    const title = 'Day ' + d.day + DAY_TITLE[d.kind];
+    const detail = d.kind !== 'study' ? '<span>' + esc(dayText(d, plan.several)) + '</span>' : d.items.map((it) =>
+      (plan.several ? '<span class="how"><b>' + esc(list[it.exam].course) + '</b></span>' : '') + '<div class="item">' + (it.first
+        ? '<input class="tname" type="text" autocomplete="off" maxlength="60" placeholder="Name of topic ' + (it.index + 1) + '" aria-label="Name of topic ' + (it.index + 1) + '" data-exam="' + it.exam + '" data-topic="' + it.index + '" value="' + esc(list[it.exam].topicNames[it.index] || '') + '">'
+        : '<span><b data-name="' + it.exam + '-' + it.index + '">' + esc(it.topic) + '</b> (continued)</span>') +
       '<span>' + fmt(it.hours) + ' h</span></div><span class="how">' + it.step + '</span>').join('');
-    html += '<li class="day ' + (d.kind === 'study' ? '' : d.kind) + (isDone ? ' done' : '') + '"><input type="checkbox" data-day="' + d.day + '" id="' + id + '"' + (isDone ? ' checked' : '') + '><div class="body"><label class="d" for="' + id + '">' + title + '</label>' + detail + '</div></li>';
+    html += '<li class="day ' + ({ study: '', exam: 'review' }[d.kind] ?? d.kind) + (isDone ? ' done' : '') + '"><input type="checkbox" data-day="' + d.day + '" id="' + id + '"' + (isDone ? ' checked' : '') + '><div class="body"><label class="d" for="' + id + '">' + title + '</label>' + detail + '</div></li>';
   });
   $('#planBody').innerHTML = html + '</ol>';
   $('#planStatus').textContent = '';
@@ -648,14 +915,17 @@ function renderPlan(inp, res) {
   }));
   $('#planBody').querySelectorAll('[data-topic]').forEach((el) => el.addEventListener('input', () => {
     const i = Number(el.dataset.topic);
-    topicNames[i] = el.value.trim();
-    $('#planBody').querySelectorAll('[data-name="' + i + '"]').forEach((b) => { b.textContent = topicNames[i] || 'Topic ' + (i + 1); });
+    const names = list[Number(el.dataset.exam)].topicNames;
+    names[i] = el.value.trim();
+    $('#planBody').querySelectorAll('[data-name="' + el.dataset.exam + '-' + i + '"]').forEach((b) => { b.textContent = names[i] || 'Topic ' + (i + 1); });
   }));
 }
 
-function renderLetter(inp, reset) {
+let letterFor = null; // { inp, others }: the exam this letter is about
+function renderLetter(inp, others, reset) {
+  letterFor = { inp, others };
   if (reset) letterEdited = false;
-  const l = buildLetter(inp, $('#studentName').value.trim());
+  const l = buildLetter(inp, $('#studentName').value.trim(), others);
   if (!letterEdited) { $('#letterText').value = l.body; $('#subject').value = l.subject; }
   const notes = [];
   if (inp.deferDays > 0) notes.push('Send it within <b>' + plural(inp.deferDays, 'day', 'days') + '</b>.');
@@ -691,7 +961,7 @@ async function copyLetter() {
 
 async function copyPlan() {
   const today = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const ok = await copyText(buildPlanText(planState.inp, planState.res, planState.done, today));
+  const ok = await copyText(buildPlanText(planState.list, planState.daily, planState.done, today));
   $('#planStatus').textContent = ok ? 'Copied! Paste it into your notes.' : 'Your browser blocked copying. Take a screenshot of the plan instead.';
 }
 
@@ -750,22 +1020,28 @@ document.querySelectorAll('.pills').forEach((group) => {
 });
 
 document.querySelectorAll('[data-next]').forEach((btn) => btn.addEventListener('click', () => {
-  const current = Number(btn.closest('.screen').id.split('-')[1]);
+  const step = Number(btn.closest('.screen').id.split('-')[1]);
   const inp = readInput();
-  if (!validate(current, inp)) return;
+  if (!validate(step, inp)) return;
   if (btn.dataset.next === 'result') {
-    lastResult = decide(inp);
-    renderResult(inp, lastResult);
-    show('screen-result');
-    track('recommendation_viewed', { verdict: verdictKey(lastResult), rules_preset_used: rulesPresetUsed });
+    saveExam(inp);
+    showResults();
+    if (exams.length === 1) track('recommendation_viewed', { verdict: verdictKey(lastResult), rules_preset_used: rulesPresetUsed });
   } else {
-    track('step' + current + '_completed');
+    if (current === 0) track('step' + step + '_completed'); // a second exam is not a second visit
     show(STEP_SCREENS[btn.dataset.next]);
   }
 }));
 
 document.querySelectorAll('[data-back]').forEach((btn) => btn.addEventListener('click', () => show(STEP_SCREENS[btn.dataset.back])));
-document.querySelectorAll('[data-goto]').forEach((btn) => btn.addEventListener('click', () => show('screen-' + btn.dataset.goto)));
+document.querySelectorAll('[data-goto="result"]').forEach((btn) => btn.addEventListener('click', () => show(exams.length > 1 ? 'screen-compare' : 'screen-result')));
+document.querySelectorAll('[data-add-exam]').forEach((btn) => btn.addEventListener('click', () => { loadExam(exams.length); show('screen-2'); }));
+document.querySelectorAll('[data-edit-answers]').forEach((btn) => btn.addEventListener('click', () => { loadExam(0); show('screen-1'); }));
+$('#back2').addEventListener('click', () => {
+  if (current === 0) { show('screen-1'); return; }
+  loadExam(0); // leave the second or third exam as it was
+  show(exams.length > 1 ? 'screen-compare' : 'screen-result');
+});
 
 $('#presetBtn').addEventListener('click', () => {
   $('#deferDays').value = CONFIG.PRESET.deferDays;
@@ -782,7 +1058,7 @@ $('#studentName').addEventListener('input', () => {
     $('#copyStatus').textContent = 'You edited the text yourself, so the name wasn’t updated automatically.';
     return;
   }
-  renderLetter(readInput(), false);
+  renderLetter(letterFor.inp, letterFor.others, false);
 });
 $('#letterText').addEventListener('input', () => { letterEdited = true; });
 $('#subject').addEventListener('input', () => { letterEdited = true; });
