@@ -118,7 +118,7 @@
 
     <div class="field">
       <label for="weeks">How long have you been ill so far? (weeks)</label>
-      <input id="weeks" type="number" inputmode="numeric" min="1" max="20" placeholder="e.g. 3" aria-describedby="hint-weeks">
+      <input id="weeks" type="number" inputmode="numeric" min="1" max="20" placeholder="e.g. 5" aria-describedby="hint-weeks">
       <p class="hint" id="hint-weeks">Count up to today, even if you are still ill.</p>
       <p class="error" id="err-weeks"></p>
     </div>
@@ -155,37 +155,37 @@
 
     <div class="field">
       <label for="course">Course name</label>
-      <input id="course" type="text" placeholder="e.g. Statistics 101" autocomplete="off">
+      <input id="course" type="text" placeholder="e.g. Microeconomics" autocomplete="off">
       <p class="error" id="err-course"></p>
     </div>
 
     <div class="field">
       <label for="days">Days until the exam</label>
-      <input id="days" type="number" inputmode="numeric" min="1" max="120" placeholder="e.g. 10">
+      <input id="days" type="number" inputmode="numeric" min="1" max="120" placeholder="e.g. 21">
       <p class="error" id="err-days"></p>
     </div>
 
     <div class="row">
       <div class="field">
         <label for="total">Topics in the course</label>
-        <input id="total" type="number" inputmode="numeric" min="1" max="60" placeholder="e.g. 12">
+        <input id="total" type="number" inputmode="numeric" min="1" max="60" placeholder="e.g. 15">
       </div>
       <div class="field">
         <label for="missed">Topics you missed</label>
-        <input id="missed" type="number" inputmode="numeric" min="0" max="60" placeholder="e.g. 6">
+        <input id="missed" type="number" inputmode="numeric" min="0" max="60" placeholder="e.g. 4">
       </div>
     </div>
     <p class="error" id="err-topics"></p>
 
     <div class="field">
       <label for="hours">Hours you can study per day (when healthy)</label>
-      <input id="hours" type="number" inputmode="decimal" min="0.5" max="12" step="0.5" placeholder="e.g. 4">
+      <input id="hours" type="number" inputmode="decimal" min="0.5" max="12" step="0.5" placeholder="e.g. 2">
       <p class="error" id="err-hours"></p>
     </div>
 
     <div class="field">
       <label for="topicNames">Names of the missed topics <span style="font-weight:400">(optional)</span></label>
-      <textarea id="topicNames" placeholder="One per line, e.g.&#10;Hypothesis testing&#10;Regression"></textarea>
+      <textarea id="topicNames" placeholder="One per line, e.g.&#10;Supply and demand&#10;Elasticity"></textarea>
       <p class="hint">Used to name the days in your catch-up plan.</p>
     </div>
 
@@ -205,14 +205,14 @@
 
     <div class="field">
       <label for="deferDays">Days left to request a deferral</label>
-      <input id="deferDays" type="number" inputmode="numeric" min="0" max="120" placeholder="e.g. 5">
+      <input id="deferDays" type="number" inputmode="numeric" min="0" max="120" placeholder="e.g. 14">
       <p class="hint">0 means the deadline has already passed.</p>
       <p class="error" id="err-deferDays"></p>
     </div>
 
     <div class="field">
       <label for="nextWeeks">Next chance to sit this exam (in weeks)</label>
-      <input id="nextWeeks" type="number" inputmode="numeric" min="1" max="60" placeholder="e.g. 12">
+      <input id="nextWeeks" type="number" inputmode="numeric" min="1" max="60" placeholder="e.g. 20">
       <p class="error" id="err-nextWeeks"></p>
     </div>
 
@@ -268,7 +268,7 @@
     <button class="btn secondary block" type="button" data-goto="result">Back to recommendation</button>
   </section>
 
-  <footer>Comeback v0.2<span id="buildTag"></span> · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
+  <footer>Comeback v0.3<span id="buildTag"></span> · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
 </main>
 
 <!-- PostHog official loader (unchanged, from posthog.com/docs/libraries/js). It only defines window.posthog; nothing loads until posthog.init() is called. -->
@@ -369,9 +369,10 @@ function decide(inp) {
     verdict = 'defer';
   }
 
-  // Deadline already passed: deferring is no longer possible
-  let deadlinePassed = false;
-  if (verdict === 'defer' && inp.deferDays === 0) {
+  // Deadline already passed: deferring is no longer possible, whatever the verdict
+  const canDefer = inp.deferDays > 0;
+  let deadlinePassed = false; // true = we would say "defer", but it is too late
+  if (verdict === 'defer' && !canDefer) {
     verdict = 'borderline';
     deadlinePassed = true;
   }
@@ -393,28 +394,34 @@ function decide(inp) {
   }
   reasons.push(plural(inp.daysToExam, 'day', 'days') + ' until the exam gives you about ' + fmt(hoursAvailable) + ' h of real study time (the last day is kept for review).');
 
-  if (verdict !== 'sit' && !deadlinePassed) {
+  if (verdict !== 'sit' && canDefer) {
     if (inp.nextWeeks > CONFIG.LONG_WAIT_WEEKS) {
-      reasons.push('If you defer, you wait ' + inp.nextWeeks + ' weeks: about a whole semester. That is a real cost, so only defer if you must.');
+      // Never push an ill student to sit: "only defer if you must" is for recovered/recovering, borderline cases
+      const cost = inp.condition === 'ill' ? 'That is a real cost, but sitting the exam while ill puts your health and your grade at risk.'
+        : verdict === 'borderline' ? 'That is a real cost, so only defer if you must.'
+        : 'That is a real cost, but sitting unprepared risks a fail.';
+      reasons.push('If you defer, you wait ' + inp.nextWeeks + ' weeks: about a whole semester. ' + cost);
     } else {
       reasons.push('If you defer, the next chance is in ' + inp.nextWeeks + ' weeks, so you lose relatively little time.');
     }
   }
 
   // Warnings / next actions
-  if (deadlinePassed) {
-    warnings.push('The deferral deadline has passed, so sitting the exam is your only option. Follow a tight plan and file an <b>extenuating circumstances claim</b> so your illness is taken into account.');
+  if (verdict !== 'sit' && !canDefer) {
+    warnings.push(inp.condition === 'ill'
+      ? 'The deferral deadline has passed. If you are too ill to sit the exam, <b>contact your student office today</b> and file an <b>extenuating circumstances claim</b>.'
+      : 'The deferral deadline has passed, so sitting the exam is your only option. Follow a tight plan and file an <b>extenuating circumstances claim</b> so your illness is taken into account.');
   } else if (verdict !== 'sit') {
     warnings.push('If you choose to defer, request it within <b>' + plural(inp.deferDays, 'day', 'days') + '</b>.');
   }
-  if (deadlinePassed) {
+  if (verdict !== 'sit' && !canDefer) {
     if (inp.note !== 'yes') warnings.push('A claim usually needs a medical note: <b>see your doctor now</b>.');
   } else if (inp.noteRequired === 'yes' && verdict !== 'sit') {
     if (inp.note === 'no') warnings.push('Your university needs a medical note to defer, and you don’t have one. <b>See your doctor now</b>, before the deadline.');
     if (inp.note === 'can') warnings.push('Get your medical note <b>now</b>: you will need it to defer.');
   }
 
-  return { verdict, ratio, hoursNeeded, hoursAvailable, dailyReal, studyDays, reasons, warnings, deadlinePassed };
+  return { verdict, ratio, hoursNeeded, hoursAvailable, dailyReal, studyDays, reasons, warnings, deadlinePassed, canDefer, illAndClose };
 }
 
 /* ---------- 4a. Catch-up plan (pure) ---------- */
@@ -503,14 +510,14 @@ function validate(step, inp) {
   }
   if (step === 2) {
     req(inp.course.length > 0, 'course', 'Enter the course name.');
-    req(Number.isFinite(inp.daysToExam) && inp.daysToExam >= 1 && inp.daysToExam <= 120, 'days', 'Enter the days until the exam (1 to 120).');
+    req(Number.isInteger(inp.daysToExam) && inp.daysToExam >= 1 && inp.daysToExam <= 120, 'days', 'Enter whole days until the exam (1 to 120).');
     const t = inp.totalTopics, m = inp.missedTopics;
     req(Number.isFinite(t) && Number.isFinite(m) && t >= 1 && m >= 0 && m <= t && Number.isInteger(t) && Number.isInteger(m),
       'topics', 'Enter whole numbers; missed topics can’t be more than the total.');
     req(Number.isFinite(inp.hoursPerDay) && inp.hoursPerDay >= 0.5 && inp.hoursPerDay <= 12, 'hours', 'Enter hours per day between 0.5 and 12.');
   }
   if (step === 3) {
-    req(Number.isFinite(inp.deferDays) && inp.deferDays >= 0 && inp.deferDays <= 120, 'deferDays', 'Enter the days left (0 if the deadline has passed).');
+    req(Number.isInteger(inp.deferDays) && inp.deferDays >= 0 && inp.deferDays <= 120, 'deferDays', 'Enter whole days left (0 if the deadline has passed).');
     req(Number.isFinite(inp.nextWeeks) && inp.nextWeeks >= 1 && inp.nextWeeks <= 60, 'nextWeeks', 'Enter the weeks until the next sitting (1 to 60).');
     req(!!inp.noteRequired, 'noteRequired', 'Choose Yes or No.');
   }
@@ -529,7 +536,9 @@ const VERDICT_UI = {
 
 function renderResult(inp, res) {
   const v = VERDICT_UI[res.verdict];
-  const line = res.deadlinePassed ? 'You can’t defer any more, so the plan is to sit, carefully, and file a claim.' : v.line;
+  const line = res.deadlinePassed && inp.condition === 'ill' ? 'You can’t defer any more. Sit only if you are well enough, and file a claim.'
+    : res.deadlinePassed ? 'You can’t defer any more, so the plan is to sit, carefully, and file a claim.'
+    : res.illAndClose ? 'You are still ill and the exam is too close to sit it safely.' : v.line;
   const title = res.deadlinePassed ? 'Sit, and file a claim' : v.title;
   const pct = res.ratio === Infinity ? 100 : Math.min(100, Math.round(res.ratio * 100));
   const coverText = res.ratio === Infinity ? 'Nothing to catch up' : 'Your time covers ' + Math.round(res.ratio * 100) + '% of what you need';
@@ -558,7 +567,7 @@ function renderResult(inp, res) {
   }
 
   const planBtn = '<button class="btn ' + (res.verdict === 'defer' ? 'secondary' : 'primary') + ' block" type="button" id="toPlan">' + (res.verdict === 'defer' ? 'Show catch-up plan anyway' : 'Build my catch-up plan') + '</button>';
-  const letterBtn = res.deadlinePassed ? '' : '<button class="btn ' + (res.verdict === 'defer' ? 'primary' : 'secondary') + ' block" type="button" id="toLetter">Draft deferral request</button>';
+  const letterBtn = !res.canDefer ? '' : '<button class="btn ' + (res.verdict === 'defer' ? 'primary' : 'secondary') + ' block" type="button" id="toLetter">Draft deferral request</button>';
   $('#resultActions').innerHTML = res.verdict === 'defer' ? letterBtn + planBtn : planBtn + letterBtn;
   $('#toPlan').addEventListener('click', () => {
     track('next_step_opened', { type: 'plan', verdict: verdictKey(res) });
@@ -614,7 +623,7 @@ function renderLetter(inp, reset) {
 
 async function copyLetter() {
   const text = 'Subject: ' + $('#subject').value + '\n\n' + $('#letterText').value;
-  const done = () => { $('#copyStatus').textContent = 'Copied! Paste it into your email.'; track('letter_copied', { copied: true }); };
+  const done = () => { $('#copyStatus').textContent = text.includes('[Your name]') ? 'Copied, but it still says [Your name]. Add your name above and copy again.' : 'Copied! Paste it into your email.'; track('letter_copied', { copied: true }); };
   try {
     await navigator.clipboard.writeText(text);
     done();

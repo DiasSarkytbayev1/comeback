@@ -57,6 +57,9 @@ must not count in the experiment.
 **Hypothesis:** We believe that showing hours needed vs hours available up front will make more students act on
 the verdict, as measured by the share of `recommendation_viewed` sessions that reach `next_step_opened`, per variant.
 
+**Guardrail:** students told to defer must not open the study plan more often in `numbers` than in `plain`
+(`next_step_opened` with `verdict = defer`, `type = plan`). Comeback never pushes ill students to sit.
+
 **Trade-off:** the split is built by us: a 50/50 coin flip in the page, set in `CONFIG.AB_TEST`, about 10 lines.
 It is free, needs no cookies and works even when PostHog is blocked. PostHog (off the shelf) counts the metric
 per variant: the funnel broken down by `ab_variant`. The price: no built-in significance calculator, and a student who
@@ -77,6 +80,15 @@ Vercel: static hosting from app/, rewrites and security headers in vercel.json
 
 No backend and no database: the decision is computed in the browser, so nothing personal is stored anywhere.
 
+| Part | Buy or build | If it fails |
+|---|---|---|
+| The page: decision rules, plan, email, A/B flag | Build: it is what makes Comeback different | No server of ours to go down; an open page keeps working offline |
+| Vercel: hosting and proxy | Buy (free plan) | The site is down; it is one HTML file, so any host can serve it |
+| PostHog EU: events, funnel, A/B dashboard | Buy (free plan) | Events are lost; the student notices nothing |
+
+Cost (list prices, 17 Dec 2026): 1,000 visits a month is $0. One million visits send about 5 million events: about $150
+at PostHog, plus Vercel Pro from $20 a month.
+
 ## Run locally
 
 Open `app/index.html` in a browser. Analytics stays off until `CONFIG.ANALYTICS.KEY` holds a PostHog project key
@@ -86,6 +98,7 @@ Open `app/index.html` in a browser. Analytics stays off until `CONFIG.ANALYTICS.
 
 - `app/index.html` — the live app (deployed by Vercel)
 - `vercel.json` — output folder, PostHog proxy rewrites, security headers
+- `tests/` — tests for the decision logic, run with `node --test`
 - `hw2-submitted/` — the HW2 prototype and wireframes, frozen
 
 Not medical or academic advice: students should always check their university's policy.
