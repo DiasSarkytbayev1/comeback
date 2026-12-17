@@ -6,6 +6,9 @@ For university students who were ill for 3+ weeks of a semester. In about 3 minu
 (what happened, the exam, the university's rules) and get a clear verdict, **sit the exam or defer it**, with the
 reasoning in hours, then a day-by-day catch-up plan or a ready-to-send deferral email.
 
+More than one exam? "Add another exam" compares up to three. The exams share the same study hours, so the page shows
+which ones fit, advises which to sit now and which to defer, and the student makes the final choice.
+
 HW2 built the "Sit or defer?" decision helper as a prototype (`hw2-submitted/`, kept unchanged).
 HW3 turns it into a live service with two technical features: **Analytics** and an **A/B split**.
 
@@ -23,7 +26,7 @@ and the privacy setup, because a hand-made analytics backend would take days and
 | `step1_completed` | "What happened?" done | `ab_variant` |
 | `step2_completed` | "Your exam" done | `ab_variant` |
 | `recommendation_viewed` | verdict shown | `verdict`, `rules_preset_used`, `ab_variant` |
-| `next_step_opened` | catch-up plan or deferral email opened | `type` (plan / letter), `verdict`, `ab_variant` |
+| `next_step_opened` | catch-up plan or deferral email opened | `type` (plan / letter), `verdict` (`several_exams` from the comparison), `ab_variant` |
 | `letter_copied` | "Copy email" pressed | `copied` (true / false), `ab_variant` |
 | `numbers_expanded` | "See the numbers" opened (variant `plain` only) | `verdict`, `ab_variant` |
 
