@@ -88,10 +88,15 @@
   .day { display: flex; gap: 12px; align-items: flex-start; background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 12px; }
   .day.review { border-color: var(--navy); background: #E8EAF0; }
   .day.buffer { border-style: dashed; }
-  .day input { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--navy); }
-  .day label { display: flex; flex-direction: column; gap: 2px; cursor: pointer; flex: 1; }
-  .day .d { font-weight: 700; }
-  .day.done label { text-decoration: line-through; color: var(--muted); }
+  .day input[type=checkbox] { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: var(--navy); }
+  .day .body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+  .day .d { font-weight: 700; cursor: pointer; }
+  .day .item { display: flex; align-items: center; gap: 10px; }
+  .day .item + .how + .item { margin-top: 6px; }
+  .day .tname { flex: 1; min-width: 0; min-height: 44px; padding: 8px 10px; font-weight: 600; }
+  .day .tname::placeholder { font-weight: 400; }
+  .day .how { font-size: 14px; color: var(--muted); }
+  .day.done .body, .day.done .tname { text-decoration: line-through; color: var(--muted); }
   .status { font-size: 14px; font-weight: 600; color: var(--sit); margin: 0; min-height: 20px; }
   details.more { margin-top: 16px; }
   details.more > summary { min-height: 48px; display: flex; align-items: center; padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); font-weight: 600; cursor: pointer; list-style: none; }
@@ -171,22 +176,17 @@
         <input id="total" type="number" inputmode="numeric" min="1" max="60" placeholder="e.g. 15">
       </div>
       <div class="field">
-        <label for="missed">Topics you missed</label>
-        <input id="missed" type="number" inputmode="numeric" min="0" max="60" placeholder="e.g. 4">
+        <label for="missed">Topics missed so far</label>
+        <input id="missed" type="number" inputmode="numeric" min="0" max="60" placeholder="e.g. 4" aria-describedby="hint-topics">
       </div>
     </div>
+    <p class="hint" id="hint-topics">One topic is usually one week or one chapter of this course. Count only topics your class has already covered, not future ones. If you miss more later, update this number.</p>
     <p class="error" id="err-topics"></p>
 
     <div class="field">
       <label for="hours">Hours you can study per day (when healthy)</label>
       <input id="hours" type="number" inputmode="decimal" min="0.5" max="12" step="0.5" placeholder="e.g. 2">
       <p class="error" id="err-hours"></p>
-    </div>
-
-    <div class="field">
-      <label for="topicNames">Names of the missed topics <span style="font-weight:400">(optional)</span></label>
-      <textarea id="topicNames" placeholder="One per line, e.g.&#10;Supply and demand&#10;Elasticity"></textarea>
-      <p class="hint">Used to name the days in your catch-up plan.</p>
     </div>
 
     <div class="actions">
@@ -243,6 +243,9 @@
   <section class="screen" id="screen-plan" aria-labelledby="h-plan">
     <h1 id="h-plan" tabindex="-1">Your catch-up plan</h1>
     <div id="planBody"></div>
+    <button class="btn primary block" type="button" id="copyPlanBtn">Copy plan</button>
+    <p class="status" id="planStatus" aria-live="polite"></p>
+    <p class="small">This page does not save your plan. Copy it to your notes before you close the tab.</p>
     <button class="btn secondary block" type="button" data-goto="result">Back to recommendation</button>
   </section>
 
@@ -268,7 +271,7 @@
     <button class="btn secondary block" type="button" data-goto="result">Back to recommendation</button>
   </section>
 
-  <footer>Comeback v0.3<span id="buildTag"></span> · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
+  <footer>Comeback v0.4<span id="buildTag"></span> · Not medical or academic advice: always check your university’s policy.<br>We count anonymous steps and verdicts to improve the tool. No cookies; your answers stay on this page.</footer>
 </main>
 
 <!-- PostHog official loader (unchanged, from posthog.com/docs/libraries/js). It only defines window.posthog; nothing loads until posthog.init() is called. -->
@@ -327,8 +330,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
 /* ---------- 2. Input ---------- */
+const topicNames = []; // typed on the plan screen; kept when the student edits the answers
 function readInput() {
-  const names = $('#topicNames').value.split('\n').map((s) => s.trim()).filter(Boolean);
   return {
     weeks: num('weeks'),
     condition: radio('condition'),
@@ -338,7 +341,7 @@ function readInput() {
     totalTopics: num('total'),
     missedTopics: num('missed'),
     hoursPerDay: num('hours'),
-    topicNames: names,
+    topicNames,
     deferDays: num('deferDays'),
     nextWeeks: num('nextWeeks'),
     noteRequired: radio('noteRequired')
@@ -392,7 +395,7 @@ function decide(inp) {
   } else {
     reasons.push('You are ' + energy.label + ', so ' + fmt(inp.hoursPerDay) + ' h a day is really about ' + fmt(dailyReal) + ' h of focused study.');
   }
-  reasons.push(plural(inp.daysToExam, 'day', 'days') + ' until the exam gives you about ' + fmt(hoursAvailable) + ' h of real study time (the last day is kept for review).');
+  reasons.push(plural(inp.daysToExam, 'day', 'days') + ' until the exam gives you about ' + fmt(hoursAvailable) + ' h of real study time' + (inp.daysToExam >= 2 ? ' (the last day is kept for review).' : '.'));
 
   if (verdict !== 'sit' && canDefer) {
     if (inp.nextWeeks > CONFIG.LONG_WAIT_WEEKS) {
@@ -425,10 +428,19 @@ function decide(inp) {
 }
 
 /* ---------- 4a. Catch-up plan (pure) ---------- */
+// What to do in this block: first half of a topic = learn, second half = practise
+function studyStep(start, end) {
+  const H = CONFIG.HOURS_PER_TOPIC, half = H / 2, e = 0.01;
+  if (end <= half + e) return 'Read the slides and notes.';
+  if (start >= half - e) return 'Solve practice questions.';
+  if (start > e) return 'Finish the notes, then solve practice questions.';
+  return end >= H - e ? 'Read the slides and notes, then solve practice questions.' : 'Read the slides and notes, then start practice questions.';
+}
+
 function buildPlan(inp, res) {
   const H = CONFIG.HOURS_PER_TOPIC;
   const topics = [];
-  for (let i = 0; i < inp.missedTopics; i++) topics.push(inp.topicNames[i] || ('Missed topic ' + (i + 1)));
+  for (let i = 0; i < inp.missedTopics; i++) topics.push(inp.topicNames[i] || ('Topic ' + (i + 1)));
 
   const days = [];
   let ti = 0, left = H;
@@ -437,7 +449,7 @@ function buildPlan(inp, res) {
     const items = [];
     while (cap > 0.01 && ti < topics.length) {
       const take = Math.min(cap, left);
-      items.push({ topic: topics[ti], hours: take });
+      items.push({ topic: topics[ti], index: ti, first: left > H - 0.01, hours: take, step: studyStep(H - left, H - left + take) });
       cap -= take; left -= take;
       if (left <= 0.01) { ti++; left = H; }
     }
@@ -445,9 +457,27 @@ function buildPlan(inp, res) {
   }
   if (inp.daysToExam >= 2) days.push({ day: inp.daysToExam, kind: 'review', items: [] });
 
-  const partial = ti < topics.length && left < H - 0.01 ? topics[ti] : null;
-  const uncovered = topics.slice(partial ? ti + 1 : ti);
-  return { days, partial, uncovered, daily: res.dailyReal, topicsCount: topics.length };
+  // ti = how many missed topics are finished before the exam
+  return { days, covered: ti, fits: ti === topics.length, daily: res.dailyReal, topicsCount: topics.length };
+}
+
+const DAY_TEXT = { review: 'Review all topics and do a practice exam.', buffer: 'Practice questions on your weakest topics, or rest.' };
+function fitText(plan) {
+  return plan.covered === 0 ? 'Before the exam you can’t finish even one missed topic.'
+    : 'Before the exam you can finish only ' + plan.covered + ' of your ' + plan.topicsCount + ' missed topics.';
+}
+
+// Plain text for "Copy plan": the student pastes it into notes
+function buildPlanText(inp, res, done, today) {
+  const plan = buildPlan(inp, res);
+  const lines = ['Catch-up plan: ' + inp.course + ' (exam in ' + plural(inp.daysToExam, 'day', 'days') + ')', 'Day 1 = ' + today];
+  if (!plan.fits) lines.push('This plan doesn’t fit. ' + fitText(plan));
+  lines.push('');
+  plan.days.forEach((d) => {
+    const what = d.kind === 'study' ? d.items.map((it) => it.topic + ', ' + fmt(it.hours) + ' h: ' + it.step).join(' Then ') : DAY_TEXT[d.kind];
+    lines.push((done.has(d.day) ? '[x] ' : '[ ] ') + 'Day ' + d.day + ': ' + what);
+  });
+  return lines.join('\n');
 }
 
 /* ---------- 4b. Deferral letter (pure) ---------- */
@@ -580,33 +610,47 @@ function renderResult(inp, res) {
   });
 }
 
+let planState = null; // { inp, res, done }: ticks survive a visit to another screen
 function renderPlan(inp, res) {
+  const done = planState && planState.res === res ? planState.done : new Set();
+  planState = { inp, res, done };
   const plan = buildPlan(inp, res);
-  let html = '';
-  if (plan.topicsCount === 0) {
-    html += '<p class="lead">You didn’t miss any topics. Use the days to review and do practice exams.</p>';
-  } else {
-    html += '<p class="lead">' + plural(plan.topicsCount, 'missed topic', 'missed topics') + ' over ' + plural(inp.daysToExam, 'day', 'days') + ', about <b>' + fmt(plan.daily) + ' h of focused study a day</b>. The last day is for review.</p>';
+  let html = plan.topicsCount === 0
+    ? '<p class="lead">You didn’t miss any topics. Use the days to review and do practice exams.</p>'
+    : '<p class="lead">' + plural(plan.topicsCount, 'missed topic', 'missed topics') + ' over ' + plural(inp.daysToExam, 'day', 'days') + ', about <b>' + fmt(plan.daily) + ' h of focused study a day</b>.' + (inp.daysToExam >= 2 ? ' The last day is for review.' : '') + '</p>';
+  if (!plan.fits) {
+    html += '<div class="notice" style="margin-top:14px"><p><b>This plan doesn’t fit.</b> ' + fitText(plan) + '</p><p>' +
+      (res.canDefer ? 'That is why deferring may be the safer choice. If you do sit, start' : 'Start') + ' with the topics that carry the most marks.</p></div>';
   }
-  if (plan.uncovered.length || plan.partial) {
-    const list = (plan.partial ? [plan.partial + ' (partly)'] : []).concat(plan.uncovered);
-    html += '<div class="notice"><p><b>This plan doesn’t fit.</b> Not covered in time: ' + esc(list.join(', ')) + '.</p><p>That is why deferring may be the safer choice.</p></div>';
-  }
-  html += '<ol class="days" style="margin-top:14px">';
+  html += '<h2 style="font-size:18px;margin:18px 0 4px">What to study each day</h2><p class="small">' +
+    (plan.topicsCount ? 'Type the name of each topic (look at your syllabus). ' : '') + 'Tick a day when you finish it. <b id="planProgress"></b></p><ol class="days" style="margin-top:12px">';
   plan.days.forEach((d) => {
-    let title, detail;
-    if (d.kind === 'review') { title = 'Day ' + d.day + ' · Review'; detail = 'Review all topics and do a practice exam.'; }
-    else if (d.kind === 'buffer') { title = 'Day ' + d.day + ' · Buffer'; detail = 'Practice questions on your weakest topics, or rest.'; }
-    else {
-      title = 'Day ' + d.day;
-      detail = d.items.map((it) => esc(it.topic) + ' · ' + fmt(it.hours) + ' h').join(' + ');
-    }
     const id = 'day-' + d.day;
-    html += '<li class="day ' + (d.kind === 'study' ? '' : d.kind) + '"><input type="checkbox" id="' + id + '"><label for="' + id + '"><span class="d">' + title + '</span><span>' + detail + '</span></label></li>';
+    const isDone = done.has(d.day);
+    const title = 'Day ' + d.day + ({ review: ' · Review', buffer: ' · Buffer' }[d.kind] || '');
+    const detail = d.kind !== 'study' ? '<span>' + DAY_TEXT[d.kind] + '</span>' : d.items.map((it) =>
+      '<div class="item">' + (it.first
+        ? '<input class="tname" type="text" autocomplete="off" maxlength="60" placeholder="Name of topic ' + (it.index + 1) + '" aria-label="Name of topic ' + (it.index + 1) + '" data-topic="' + it.index + '" value="' + esc(topicNames[it.index] || '') + '">'
+        : '<span><b data-name="' + it.index + '">' + esc(it.topic) + '</b> (continued)</span>') +
+      '<span>' + fmt(it.hours) + ' h</span></div><span class="how">' + it.step + '</span>').join('');
+    html += '<li class="day ' + (d.kind === 'study' ? '' : d.kind) + (isDone ? ' done' : '') + '"><input type="checkbox" data-day="' + d.day + '" id="' + id + '"' + (isDone ? ' checked' : '') + '><div class="body"><label class="d" for="' + id + '">' + title + '</label>' + detail + '</div></li>';
   });
-  html += '</ol><p class="small" style="margin-top:10px">Tick a day when you finish it.</p>';
-  $('#planBody').innerHTML = html;
-  $('#planBody').querySelectorAll('.day input').forEach((cb) => cb.addEventListener('change', () => cb.closest('.day').classList.toggle('done', cb.checked)));
+  $('#planBody').innerHTML = html + '</ol>';
+  $('#planStatus').textContent = '';
+
+  const progress = () => { $('#planProgress').textContent = done.size + ' of ' + plural(plan.days.length, 'day', 'days') + ' done.'; };
+  progress();
+  $('#planBody').querySelectorAll('[data-day]').forEach((cb) => cb.addEventListener('change', () => {
+    const day = Number(cb.dataset.day);
+    if (cb.checked) done.add(day); else done.delete(day);
+    cb.closest('.day').classList.toggle('done', cb.checked);
+    progress();
+  }));
+  $('#planBody').querySelectorAll('[data-topic]').forEach((el) => el.addEventListener('input', () => {
+    const i = Number(el.dataset.topic);
+    topicNames[i] = el.value.trim();
+    $('#planBody').querySelectorAll('[data-name="' + i + '"]').forEach((b) => { b.textContent = topicNames[i] || 'Topic ' + (i + 1); });
+  }));
 }
 
 function renderLetter(inp, reset) {
@@ -621,12 +665,10 @@ function renderLetter(inp, reset) {
   $('#copyStatus').textContent = '';
 }
 
-async function copyLetter() {
-  const text = 'Subject: ' + $('#subject').value + '\n\n' + $('#letterText').value;
-  const done = () => { $('#copyStatus').textContent = text.includes('[Your name]') ? 'Copied, but it still says [Your name]. Add your name above and copy again.' : 'Copied! Paste it into your email.'; track('letter_copied', { copied: true }); };
+async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
-    done();
+    return true;
   } catch (e) {
     const ta = document.createElement('textarea');
     ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -634,12 +676,23 @@ async function copyLetter() {
     let ok = false;
     try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
     document.body.removeChild(ta);
-    if (ok) done(); else {
-      $('#letterText').select();
-      $('#copyStatus').textContent = 'Your browser blocked copying: the text is selected, press Ctrl+C (Cmd+C on Mac).';
-      track('letter_copied', { copied: false }); // the student still wanted the letter: count the intent
-    }
+    return ok;
   }
+}
+
+async function copyLetter() {
+  const text = 'Subject: ' + $('#subject').value + '\n\n' + $('#letterText').value;
+  const ok = await copyText(text);
+  if (!ok) $('#letterText').select();
+  $('#copyStatus').textContent = !ok ? 'Your browser blocked copying: the text is selected, press Ctrl+C (Cmd+C on Mac).'
+    : text.includes('[Your name]') ? 'Copied, but it still says [Your name]. Add your name above and copy again.' : 'Copied! Paste it into your email.';
+  track('letter_copied', { copied: ok }); // a blocked copy still shows that the student wanted the letter
+}
+
+async function copyPlan() {
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const ok = await copyText(buildPlanText(planState.inp, planState.res, planState.done, today));
+  $('#planStatus').textContent = ok ? 'Copied! Paste it into your notes.' : 'Your browser blocked copying. Take a screenshot of the plan instead.';
 }
 
 /* ---------- 6. Analytics + A/B test ---------- */
@@ -734,6 +787,7 @@ $('#studentName').addEventListener('input', () => {
 $('#letterText').addEventListener('input', () => { letterEdited = true; });
 $('#subject').addEventListener('input', () => { letterEdited = true; });
 $('#copyBtn').addEventListener('click', copyLetter);
+$('#copyPlanBtn').addEventListener('click', copyPlan);
 
 $('#buildTag').textContent = ' · build ' + CONFIG.AB_TEST.BUILD_TAG[AB_VARIANT];
 initAnalytics();
